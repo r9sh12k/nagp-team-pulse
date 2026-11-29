@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Persistence starter: BaseEntity (UUIDv7, optimistic locking, timestamps, tenant discriminator),
+  the Hibernate tenant resolver and the JDBC idempotency-key store (ADR-007, ADR-012, ADR-029).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.teampulse</groupId>
+    <artifactId>tp-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../tp-parent/pom.xml</relativePath>
+  </parent>
+
+  <artifactId>tp-starter-persistence</artifactId>
+  <name>TeamPulse :: Starter :: Persistence</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.teampulse</groupId>
+      <artifactId>tp-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-liquibase</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

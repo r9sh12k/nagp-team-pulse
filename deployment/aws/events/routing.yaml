@@ -1,0 +1,87 @@
+# Single source of truth for event routing (Backend.md §6.3, ADR-015).
+#
+# - Terraform (modules/eventing) reads this file with yamldecode() and creates, per consumer, an SQS
+#   queue + DLQ and one EventBridge rule on teampulse-bus matching the listed detail-types.
+# - The local event router (deployment/local/event-router) reads the SAME file, so local and cloud
+#   routing cannot drift.
+# - Every entry mirrors the EventHandler beans / Lambda handledTypes() of the consumer; a new
+#   subscription is a change here plus a handler in the consumer, reviewed together.
+#
+# kind: service  -> consumed by an ECS service via @SqsListener (teampulse.events.queue)
+# kind: lambda   -> SQS event source mapping on the function (batch 10, partial batch failures)
+
+bus: teampulse-bus
+archiveRetentionDays: 35
+
+consumers:
+  identity-service:
+    kind: service
+    events: [ErasureCompleted.v1]
+    maxReceiveCount: 5
+
+  habit-service:
+    kind: service
+    events: [OrgNodeCreated.v1, OrgNodeUpdated.v1, OrgNodeMoved.v1, OrgNodeArchived.v1, EmployeeOffboarded.v1]
+    maxReceiveCount: 5
+
+  event-tracking-service:
+    kind: service
+    events: [HabitCreated.v1, HabitUpdated.v1, HabitArchived.v1, TeamGoalCreated.v1, TeamGoalUpdated.v1,
+             TeamGoalArchived.v1, ActivityTypeChanged.v1, EmployeeOffboarded.v1]
+    maxReceiveCount: 5
+
+  challenge-service:
+    kind: service
+    events: [OrgNodeCreated.v1, OrgNodeUpdated.v1, OrgNodeMoved.v1, OrgNodeArchived.v1, ActivityTypeChanged.v1,
+             EmployeeOffboarded.v1]
+    maxReceiveCount: 5
+
+  notification-service:
+    kind: service
+    events: [EmployeeOnboarded.v1, EmployeeUpdated.v1, EmployeeMoved.v1, EmployeeOffboarded.v1, HabitCreated.v1,
+             HabitUpdated.v1, HabitArchived.v1, ActivityCompleted.v1, StreakMilestoneReached.v1, BadgeAwarded.v1,
+             ChallengePublished.v1, ChallengeProgressUpdated.v1, ChallengeCompleted.v1]
+    maxReceiveCount: 5
+
+  streak-calculator:
+    kind: lambda
+    handler: com.teampulse.tracking.streak.StreakCalculatorHandler::handleRequest
+    artifact: streak-calculator
+    events: [ActivityCompleted.v1, ActivityRetracted.v1, HabitUpdated.v1, EmployeeOffboarded.v1]
+    maxReceiveCount: 5
+
+  challenge-progress:
+    kind: lambda
+    handler: com.teampulse.challenge.progress.ChallengeProgressHandler::handleRequest
+    artifact: challenge-progress
+    events: [ActivityCompleted.v1, ActivityRetracted.v1, ChallengePublished.v1, ChallengeUpdated.v1,
+             ChallengeCancelled.v1, ChallengeCompleted.v1, ChallengeJoined.v1, ChallengeLeft.v1, EmployeeOffboarded.v1]
+    maxReceiveCount: 5
+
+  badge-evaluator:
+    kind: lambda
+    handler: com.teampulse.challenge.badges.BadgeEvaluatorHandler::handleRequest
+    artifact: badge-evaluator
+    events: [BadgeRulesPublished.v1, StreakUpdated.v1, ActivityCompleted.v1, ChallengeProgressUpdated.v1,
+             ChallengeCompleted.v1, EmployeeOffboarded.v1]
+    maxReceiveCount: 5
+
+  insight-aggregator:
+    kind: lambda
+    handler: com.teampulse.insight.aggregator.InsightAggregatorHandler::handleRequest
+    artifact: insight-aggregator
+    events: [ActivityCompleted.v1, ActivityRetracted.v1, BadgeAwarded.v1, OrgNodeCreated.v1, OrgNodeUpdated.v1,
+             OrgNodeMoved.v1, OrgNodeArchived.v1, TeamGoalCreated.v1, TeamGoalUpdated.v1, TeamGoalArchived.v1,
+             EmployeeOffboarded.v1]
+    maxReceiveCount: 5
+
+# EventBridge Scheduler ticks (ADR-021), delivered straight to the consumer's queue.
+schedules:
+  reminder-tick:
+    expression: rate(15 minutes)
+    detailType: ReminderTick.v1
+    target: notification-service
+  challenge-close-out:
+    expression: rate(1 hour)
+    detailType: ChallengeCloseOutTick.v1
+    target: challenge-service

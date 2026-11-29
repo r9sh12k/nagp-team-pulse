@@ -1,0 +1,45 @@
+# Local development against deployment/local/docker-compose.yml.
+spring:
+  datasource:
+    username: tracking_app
+    password: tracking_app
+  liquibase:
+    enabled: true
+    user: tracking_migrator
+    password: tracking_migrator
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:http://localhost:5173}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://localhost:8080/auth/oauth2/jwks}
+      client:
+        registration:
+          internal:
+            client-secret: local-event-tracking-secret-0123456789
+        provider:
+          teampulse:
+            token-uri: ${TP_AUTH_TOKEN_URI:http://localhost:8080/auth/oauth2/token}
+  cloud:
+    aws:
+      region:
+        static: eu-west-1
+      credentials:
+        access-key: local
+        secret-key: local
+      sqs:
+        endpoint: ${TP_SQS_ENDPOINT:http://localhost:9324}
+
+server:
+  port: 8083
+
+teampulse:
+  habit-service:
+    base-url: ${TP_HABIT_INTERNAL_URL:http://localhost:8082}
+  events:
+    queue: event-tracking-service
+
+logging:
+  structured:
+    format:
+      console: ""

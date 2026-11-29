@@ -1,0 +1,138 @@
+/*
+ * TeamPulse design tokens — the single, centrally governed source for every colour, type step, radius,
+ * shadow and motion value (case study trade-off: "design tokens must be governed centrally").
+ * Components reference roles (--tp-*), never raw values, so light/dark and future brands swap here only.
+ */
+
+:root {
+	/* Type */
+	--tp-font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--tp-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+	--tp-text-xs: 0.75rem;
+	--tp-text-sm: 0.8125rem;
+	--tp-text-md: 0.875rem;
+	--tp-text-lg: 1rem;
+	--tp-text-xl: 1.25rem;
+	--tp-text-2xl: 1.625rem;
+	--tp-text-3xl: 2.25rem;
+
+	/* Space (4px grid) */
+	--tp-space-1: 0.25rem;
+	--tp-space-2: 0.5rem;
+	--tp-space-3: 0.75rem;
+	--tp-space-4: 1rem;
+	--tp-space-5: 1.25rem;
+	--tp-space-6: 1.5rem;
+	--tp-space-8: 2rem;
+	--tp-space-10: 2.5rem;
+	--tp-space-12: 3rem;
+
+	/* Shape */
+	--tp-radius-sm: 6px;
+	--tp-radius-md: 10px;
+	--tp-radius-lg: 14px;
+	--tp-radius-xl: 20px;
+	--tp-radius-full: 999px;
+
+	/* Motion */
+	--tp-ease: cubic-bezier(0.2, 0, 0, 1);
+	--tp-duration-fast: 120ms;
+	--tp-duration: 200ms;
+	--tp-duration-slow: 420ms;
+
+	/* Layout */
+	--tp-sidebar: 248px;
+	--tp-topbar: 60px;
+	--tp-content-max: 1240px;
+
+	/* Light theme */
+	color-scheme: light;
+	--tp-bg: #f6f7f6;
+	--tp-surface: #ffffff;
+	--tp-surface-2: #f1f3f2;
+	--tp-surface-3: #e9ecea;
+	--tp-overlay: rgb(12 16 14 / 0.36);
+	--tp-border: #e3e7e5;
+	--tp-border-strong: #cfd5d2;
+	--tp-text: #111816;
+	--tp-text-2: #56615c;
+	--tp-text-3: #87918c;
+	--tp-accent: #0f766e;
+	--tp-accent-hover: #0c5f59;
+	--tp-accent-fg: #ffffff;
+	--tp-accent-soft: #e5f3f0;
+	--tp-accent-ink: #0b5e57;
+	--tp-focus: #14b8a6;
+	--tp-success: #067647;
+	--tp-success-soft: #e7f6ee;
+	--tp-warning: #a15c07;
+	--tp-warning-soft: #fdf3e2;
+	--tp-danger: #c4320a;
+	--tp-danger-soft: #fdece7;
+	--tp-shadow-sm: 0 1px 2px rgb(16 24 20 / 0.05);
+	--tp-shadow-md: 0 1px 2px rgb(16 24 20 / 0.04), 0 6px 20px -6px rgb(16 24 20 / 0.1);
+	--tp-shadow-lg: 0 2px 6px rgb(16 24 20 / 0.06), 0 24px 56px -12px rgb(16 24 20 / 0.22);
+
+	/* Data viz (validated categorical order; colour follows the activity type, never its rank) */
+	--tp-viz-grid: #eceeed;
+	--tp-viz-axis: #87918c;
+	--tp-viz-line: #0f766e;
+	--tp-viz-wash: rgb(15 118 110 / 0.1);
+	--tp-viz-suppressed: #c9cfcc;
+	--tp-series-1: #257de0;
+	--tp-series-2: #f47230;
+	--tp-series-3: #00b894;
+	--tp-series-4: #f2a600;
+	--tp-series-5: #ee7fac;
+	--tp-series-6: #008a17;
+	--tp-series-7: #6a4ce2;
+	--tp-series-8: #ec4647;
+	--tp-series-other: #9aa39f;
+	--tp-gold: #d49a0a;
+	--tp-silver: #9aa3a8;
+	--tp-bronze: #b8703a;
+}
+
+/* The theme store always stamps data-theme (resolved from the user's choice or the OS setting). */
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--tp-bg: #0c0f0e;
+	--tp-surface: #121716;
+	--tp-surface-2: #181e1c;
+	--tp-surface-3: #1f2724;
+	--tp-overlay: rgb(0 0 0 / 0.56);
+	--tp-border: #232b28;
+	--tp-border-strong: #313b37;
+	--tp-text: #edf1ef;
+	--tp-text-2: #a2aca7;
+	--tp-text-3: #6f7a75;
+	--tp-accent: #2dd4bf;
+	--tp-accent-hover: #5eead4;
+	--tp-accent-fg: #04201d;
+	--tp-accent-soft: rgb(45 212 191 / 0.12);
+	--tp-accent-ink: #5eead4;
+	--tp-focus: #2dd4bf;
+	--tp-success: #3ccb7f;
+	--tp-success-soft: rgb(60 203 127 / 0.12);
+	--tp-warning: #f0b44c;
+	--tp-warning-soft: rgb(240 180 76 / 0.12);
+	--tp-danger: #ff7a59;
+	--tp-danger-soft: rgb(255 122 89 / 0.12);
+	--tp-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+	--tp-shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+	--tp-shadow-lg: 0 2px 6px rgb(0 0 0 / 0.4), 0 24px 60px -12px rgb(0 0 0 / 0.7);
+	--tp-viz-grid: #1f2724;
+	--tp-viz-axis: #6f7a75;
+	--tp-viz-line: #2dd4bf;
+	--tp-viz-wash: rgb(45 212 191 / 0.1);
+	--tp-viz-suppressed: #34403b;
+	--tp-series-1: #338ced;
+	--tp-series-2: #e76624;
+	--tp-series-3: #00a888;
+	--tp-series-4: #d28e05;
+	--tp-series-5: #e24d8b;
+	--tp-series-6: #0aac23;
+	--tp-series-7: #9887ef;
+	--tp-series-8: #eb6263;
+	--tp-series-other: #5d6864;
+}

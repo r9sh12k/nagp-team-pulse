@@ -1,0 +1,8 @@
+# Pre-deploy migration task (ADR-013): creates the Spring Session tables in bff_db, then exits.
+spring:
+  main:
+    web-application-type: none
+  liquibase:
+    enabled: true
+    user: ${TP_DB_MIGRATOR_USER:bff_migrator}
+    password: ${TP_DB_MIGRATOR_PASSWORD:}

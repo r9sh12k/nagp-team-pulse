@@ -1,0 +1,12 @@
+# Terraform working files (the lock file IS committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfplan
+release.auto.tfvars.json
+generated/
+
+.idea/
+.vscode/
+.DS_Store

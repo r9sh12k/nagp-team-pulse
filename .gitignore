@@ -1,0 +1,35 @@
+# Build output
+target/
+*.class
+node_modules/
+web/build/
+web/dist/
+web/.svelte-kit/
+__pycache__/
+
+# Test artifacts
+web/e2e/shots/
+web/e2e/.state.json
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Local secrets and overrides — never committed (ADR-024)
+.env
+*.local.yml
+application-secrets*.yml
+deployment/aws/**/.terraform/
+deployment/aws/**/*.tfstate*
+deployment/aws/**/generated/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Written by the release pipeline per run
+deployment/aws/envs/*/release.auto.tfvars.json

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Aggregator for the TeamPulse platform repository.
+  The platform carries infrastructure only (never domain logic) so that every service stays
+  independently deployable (Backend.md section 10.1). Build and install it before any service:
+    ./mvnw install
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.teampulse</groupId>
+  <artifactId>teampulse-platform</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>TeamPulse :: Platform (aggregator)</name>
+
+  <properties>
+    <!-- The aggregator itself is not a published artifact; its modules are. -->
+    <maven.deploy.skip>true</maven.deploy.skip>
+  </properties>
+
+  <modules>
+    <module>tp-parent</module>
+    <module>tp-event-contracts</module>
+    <module>tp-starter-web</module>
+    <module>tp-starter-security</module>
+    <module>tp-starter-persistence</module>
+    <module>tp-starter-messaging</module>
+    <module>tp-starter-observability</module>
+    <module>tp-lambda-support</module>
+    <module>tp-test-support</module>
+  </modules>
+</project>

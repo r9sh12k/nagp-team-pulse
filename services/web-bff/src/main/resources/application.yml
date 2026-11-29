@@ -1,0 +1,76 @@
+# web-bff configuration (platform defaults come from tp-starter-observability).
+spring:
+  application:
+    name: web-bff
+  datasource:
+    url: ${TP_DB_URL:jdbc:postgresql://localhost:5432/bff_db}
+    username: ${TP_DB_USER:bff_app}
+    password: ${TP_DB_PASSWORD:}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  session:
+    jdbc:
+      initialize-schema: never
+    timeout: 30m                     # idle timeout; absolute 8 h = refresh-token lifetime (Backend.md §9.1)
+  security:
+    oauth2:
+      client:
+        registration:
+          teampulse:
+            provider: teampulse
+            client-id: web-bff
+            client-secret: ${TP_BFF_CLIENT_SECRET:}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/bff/login/oauth2/code/{registrationId}"
+            scope: [openid, profile]
+        provider:
+          teampulse:
+            # Browser-facing endpoints use the public origin; back-channel calls go through Service Connect.
+            issuer-uri: ${TP_AUTH_ISSUER:https://teampulse.example.com}
+            authorization-uri: ${TP_PUBLIC_ORIGIN:https://teampulse.example.com}/auth/oauth2/authorize
+            token-uri: ${TP_AUTH_TOKEN_URI:http://identity-service:8080/auth/oauth2/token}
+            jwk-set-uri: ${TP_AUTH_JWKS_URI:http://identity-service:8080/auth/oauth2/jwks}
+            user-info-uri: ${TP_AUTH_USERINFO_URI:http://identity-service:8080/auth/userinfo}
+            user-name-attribute: sub
+
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: __Host-tp_session      # __Host- prefix: Secure, Path=/, no Domain
+        secure: true
+        http-only: true
+        same-site: strict
+        path: /
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 50
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 2s
+        slow-call-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+
+teampulse:
+  bff:
+    public-origin: ${TP_PUBLIC_ORIGIN:https://teampulse.example.com}
+    writes-per-minute: 60
+    services:
+      identity: ${TP_IDENTITY_URL:http://identity-service:8080}
+      habit: ${TP_HABIT_URL:http://habit-service:8080}
+      event-tracking: ${TP_EVENT_TRACKING_URL:http://event-tracking-service:8080}
+      challenge: ${TP_CHALLENGE_URL:http://challenge-service:8080}
+      insight: ${TP_INSIGHT_URL:http://insight-service:8080}
+      notification: ${TP_NOTIFICATION_URL:http://notification-service:8080}

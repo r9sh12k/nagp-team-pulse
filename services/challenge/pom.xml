@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Challenge bounded context (Backend.md section 5.5): challenge-service (lifecycle, enrollment, badge
+  definitions, leaderboards) and the challenge-progress and badge-evaluator Lambdas that own tp-challenge.
+  challenge-table holds the shared DynamoDB key schema so writers and readers cannot drift (ADR-014, ADR-031).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.teampulse</groupId>
+    <artifactId>tp-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../platform/tp-parent/pom.xml</relativePath>
+  </parent>
+
+  <artifactId>challenge-context</artifactId>
+  <packaging>pom</packaging>
+  <name>TeamPulse :: Challenge context</name>
+
+  <modules>
+    <module>challenge-table</module>
+    <module>service</module>
+    <module>functions/challenge-progress</module>
+    <module>functions/badge-evaluator</module>
+  </modules>
+</project>

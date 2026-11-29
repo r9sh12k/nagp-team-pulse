@@ -1,0 +1,36 @@
+# Local development against deployment/local/docker-compose.yml.
+spring:
+  datasource:
+    username: challenge_app
+    password: challenge_app
+  liquibase:
+    enabled: true
+    user: challenge_migrator
+    password: challenge_migrator
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:http://localhost:5173}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://localhost:8080/auth/oauth2/jwks}
+  cloud:
+    aws:
+      region:
+        static: eu-west-1
+      credentials:
+        access-key: local
+        secret-key: local
+      sqs:
+        endpoint: ${TP_SQS_ENDPOINT:http://localhost:9324}
+
+server:
+  port: 8084
+
+teampulse:
+  events:
+    queue: challenge-service
+
+logging:
+  structured:
+    format:
+      console: ""

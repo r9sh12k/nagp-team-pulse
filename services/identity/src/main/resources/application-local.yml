@@ -1,0 +1,50 @@
+# Local development against deployment/local/docker-compose.yml
+# (postgres:18, elasticmq, local event router). Sign-in is email + password.
+spring:
+  datasource:
+    username: identity_app
+    password: identity_app
+  liquibase:
+    enabled: true            # locally the app migrates itself; in AWS the pre-deploy task does it
+    user: identity_migrator
+    password: identity_migrator
+  cloud:
+    aws:
+      region:
+        static: eu-west-1
+      credentials:
+        access-key: local
+        secret-key: local
+      sqs:
+        endpoint: ${TP_SQS_ENDPOINT:http://localhost:9324}
+
+teampulse:
+  auth:
+    # Public origin: locally the gateway (or the Vite dev server) on :5173 serves /, /bff, /api and /auth —
+    # one origin, exactly like CloudFront in AWS.
+    issuer: ${TP_AUTH_ISSUER:http://localhost:5173}
+    allow-ephemeral-keys: true
+    bff-client:
+      client-secret: local-bff-secret-change-me-0123456789
+      redirect-uris:
+        - ${TP_PUBLIC_ORIGIN:http://localhost:5173}/bff/login/oauth2/code/teampulse
+      post-logout-redirect-uris:
+        - ${TP_PUBLIC_ORIGIN:http://localhost:5173}/
+    service-clients:
+      - client-id: event-tracking-service
+        client-secret: local-event-tracking-secret-0123456789
+        scopes: [internal:habit.read]
+      - client-id: insight-service
+        client-secret: local-insight-secret-0123456789
+        scopes: [internal:tracking.read]
+  events:
+    queue: identity-service
+  bootstrap:
+    enabled: true
+    admin-email: admin@teampulse.local
+    admin-initial-password: TeamPulse@2026   # local demo only (README.md: demo users)
+
+logging:
+  structured:
+    format:
+      console: ""            # human-readable logs locally

@@ -1,0 +1,2 @@
+com.teampulse.persistence.TeamPulsePersistenceAutoConfiguration
+com.teampulse.persistence.migration.MigrateAndExitAutoConfiguration

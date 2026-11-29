@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TeamPulse parent POM.
+  Every TeamPulse repository (services, Lambdas, tools) inherits from this POM so that the
+  Java level, BOM-managed versions, plugin configuration and quality gates are identical
+  across the polyrepo (ADR-025, ADR-031).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.1.3</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.teampulse</groupId>
+  <artifactId>tp-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>TeamPulse :: Parent</name>
+  <description>Shared build configuration for all TeamPulse repositories</description>
+
+  <properties>
+    <!-- Java 25 LTS is the runtime baseline (ADR-025). -Djava.version=21 is accepted for local experiments only. -->
+    <java.version>25</java.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <teampulse.platform.version>0.1.0-SNAPSHOT</teampulse.platform.version>
+    <spring-cloud.version>2025.1.5</spring-cloud.version>
+    <spring-cloud-aws.version>4.0.2</spring-cloud-aws.version>
+    <aws-sdk.version>2.42.36</aws-sdk.version>
+    <springdoc.version>3.1.1</springdoc.version>
+    <archunit.version>1.5.1</archunit.version>
+    <aws-lambda-core.version>1.4.1</aws-lambda-core.version>
+    <aws-lambda-events.version>3.16.1</aws-lambda-events.version>
+    <powertools.version>2.11.0</powertools.version>
+    <jacoco.version>0.8.16</jacoco.version>
+
+    <!-- Coverage gate on domain + application packages (Backend.md section 12.2). -->
+    <coverage.minimum>0.80</coverage.minimum>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- AWS SDK first so it wins over any SDK version pulled in transitively by Spring Cloud AWS. -->
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${aws-sdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-dependencies</artifactId>
+        <version>${spring-cloud.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.awspring.cloud</groupId>
+        <artifactId>spring-cloud-aws-dependencies</artifactId>
+        <version>${spring-cloud-aws.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+
+      <!-- TeamPulse platform modules -->
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-event-contracts</artifactId><version>${teampulse.platform.version}</version></dependency>
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-web</artifactId><version>${teampulse.platform.version}</version></dependency>
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-security</artifactId><version>${teampulse.platform.version}</version></dependency>
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-persistence</artifactId><version>${teampulse.platform.version}</version></dependency>
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-messaging</artifactId><version>${teampulse.platform.version}</version></dependency>
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-observability</artifactId><version>${teampulse.platform.version}</version></dependency>
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-lambda-support</artifactId><version>${teampulse.platform.version}</version></dependency>
+      <dependency><groupId>com.teampulse</groupId><artifactId>tp-test-support</artifactId><version>${teampulse.platform.version}</version></dependency>
+
+      <!-- Third-party libraries not managed by the Spring Boot BOM -->
+      <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>${springdoc.version}</version></dependency>
+      <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit-junit5</artifactId><version>${archunit.version}</version></dependency>
+      <dependency><groupId>com.amazonaws</groupId><artifactId>aws-lambda-java-core</artifactId><version>${aws-lambda-core.version}</version></dependency>
+      <dependency><groupId>com.amazonaws</groupId><artifactId>aws-lambda-java-events</artifactId><version>${aws-lambda-events.version}</version></dependency>
+      <dependency><groupId>software.amazon.lambda</groupId><artifactId>powertools-logging-log4j</artifactId><version>${powertools.version}</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <configuration>
+            <release>${java.version}</release>
+            <parameters>true</parameters>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <configuration>
+            <!-- Integration tests use Testcontainers and are skipped automatically when Docker is absent. -->
+            <trimStackTrace>false</trimStackTrace>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.jacoco</groupId>
+          <artifactId>jacoco-maven-plugin</artifactId>
+          <version>${jacoco.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-shade-plugin</artifactId>
+          <version>3.6.0</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals><goal>prepare-agent</goal></goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>verify</phase>
+            <goals><goal>report</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- Enables the coverage gate in CI: mvn verify -Pcoverage-gate -->
+    <profile>
+      <id>coverage-gate</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.jacoco</groupId>
+            <artifactId>jacoco-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>check</id>
+                <phase>verify</phase>
+                <goals><goal>check</goal></goals>
+                <configuration>
+                  <rules>
+                    <rule>
+                      <element>PACKAGE</element>
+                      <includes>
+                        <include>com.teampulse.*.domain*</include>
+                        <include>com.teampulse.*.application*</include>
+                      </includes>
+                      <limits>
+                        <limit>
+                          <counter>LINE</counter>
+                          <value>COVEREDRATIO</value>
+                          <minimum>${coverage.minimum}</minimum>
+                        </limit>
+                      </limits>
+                    </rule>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

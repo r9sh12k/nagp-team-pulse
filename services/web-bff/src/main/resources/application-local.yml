@@ -1,0 +1,48 @@
+# Local: the public origin is http://localhost:5173 — the gateway container (deployment/local) or the Vite dev
+# server — serving the SPA and proxying /bff + /api here and /auth to identity-service, like CloudFront in AWS.
+# The issuer is that public origin; back-channel calls (token, JWKS, userinfo) go straight to identity-service.
+spring:
+  datasource:
+    username: bff_app
+    password: bff_app
+  liquibase:
+    enabled: true
+    user: bff_migrator
+    password: bff_migrator
+  security:
+    oauth2:
+      client:
+        registration:
+          teampulse:
+            client-secret: local-bff-secret-change-me-0123456789
+        provider:
+          teampulse:
+            issuer-uri: ${TP_AUTH_ISSUER:http://localhost:5173}
+            authorization-uri: ${TP_PUBLIC_ORIGIN:http://localhost:5173}/auth/oauth2/authorize
+            token-uri: ${TP_AUTH_TOKEN_URI:http://localhost:8080/auth/oauth2/token}
+            jwk-set-uri: ${TP_AUTH_JWKS_URI:http://localhost:8080/auth/oauth2/jwks}
+            user-info-uri: ${TP_AUTH_USERINFO_URI:http://localhost:8080/auth/userinfo}
+
+server:
+  port: 8088
+  servlet:
+    session:
+      cookie:
+        name: tp_session      # browsers reject __Host- cookies without HTTPS
+        secure: false
+
+teampulse:
+  bff:
+    public-origin: ${TP_PUBLIC_ORIGIN:http://localhost:5173}
+    services:
+      identity: ${TP_IDENTITY_URL:http://localhost:8080}
+      habit: ${TP_HABIT_URL:http://localhost:8082}
+      event-tracking: ${TP_EVENT_TRACKING_URL:http://localhost:8083}
+      challenge: ${TP_CHALLENGE_URL:http://localhost:8084}
+      insight: ${TP_INSIGHT_URL:http://localhost:8085}
+      notification: ${TP_NOTIFICATION_URL:http://localhost:8086}
+
+logging:
+  structured:
+    format:
+      console: ""

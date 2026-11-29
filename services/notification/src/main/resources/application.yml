@@ -1,0 +1,51 @@
+# notification-service configuration (platform defaults come from tp-starter-observability).
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${TP_DB_URL:jdbc:postgresql://localhost:5432/notification_db}
+    username: ${TP_DB_USER:notification_app}
+    password: ${TP_DB_PASSWORD:}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:https://teampulse.example.com}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://identity-service:8080/auth/oauth2/jwks}
+          audiences: teampulse-api
+
+server:
+  port: 8080
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 50
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s     # SES/webhooks get 5 s (Backend.md §9.2)
+
+teampulse:
+  notifications:
+    email:
+      provider: ${TP_EMAIL_PROVIDER:ses}
+      from: ${TP_EMAIL_FROM:TeamPulse <no-reply@mail.teampulse.example.com>}
+      configuration-set: ${TP_SES_CONFIGURATION_SET:teampulse}
+    max-emails-per-second: ${TP_MAX_EMAILS_PER_SECOND:10}
+    ses-feedback-queue: ${TP_SES_FEEDBACK_QUEUE:}
+  events:
+    source: teampulse.notification
+    producer: notification-service@${TP_VERSION:dev}
+    queue: ${TP_EVENTS_QUEUE:}
+    consumer-name: notification-service
+    outbox:
+      enabled: true

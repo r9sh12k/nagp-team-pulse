@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Security starter: OAuth2 resource-server defaults, the Grant/Permission model and the @authz
+  evaluator. Every service evaluates scoped RBAC identically through this module (ADR-004).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.teampulse</groupId>
+    <artifactId>tp-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../tp-parent/pom.xml</relativePath>
+  </parent>
+
+  <artifactId>tp-starter-security</artifactId>
+  <name>TeamPulse :: Starter :: Security</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.teampulse</groupId>
+      <artifactId>tp-event-contracts</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.teampulse</groupId>
+      <artifactId>tp-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

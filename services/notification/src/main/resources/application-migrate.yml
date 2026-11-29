@@ -1,0 +1,18 @@
+# Pre-deploy migration task (ADR-013): run once with the notification_migrator credentials, then exit.
+spring:
+  main:
+    web-application-type: none
+  liquibase:
+    enabled: true
+    user: ${TP_DB_MIGRATOR_USER:notification_migrator}
+    password: ${TP_DB_MIGRATOR_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+teampulse:
+  migrate-and-exit: true
+  events:
+    queue: ""
+    outbox:
+      enabled: false

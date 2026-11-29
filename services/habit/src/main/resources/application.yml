@@ -1,0 +1,31 @@
+# habit-service configuration (platform defaults come from tp-starter-observability).
+spring:
+  application:
+    name: habit-service
+  datasource:
+    url: ${TP_DB_URL:jdbc:postgresql://localhost:5432/habit_db}
+    username: ${TP_DB_USER:habit_app}
+    password: ${TP_DB_PASSWORD:}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:https://teampulse.example.com}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://identity-service:8080/auth/oauth2/jwks}
+          audiences: teampulse-api
+
+server:
+  port: 8080
+
+teampulse:
+  node-directory:
+    enabled: true
+  events:
+    source: teampulse.habit
+    producer: habit-service@${TP_VERSION:dev}
+    queue: ${TP_EVENTS_QUEUE:}
+    consumer-name: habit-service
+    outbox:
+      enabled: true

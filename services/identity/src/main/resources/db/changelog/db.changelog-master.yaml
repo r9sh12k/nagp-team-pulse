@@ -1,0 +1,13 @@
+# identity_db changelog (ADR-013): formatted-SQL changesets with explicit rollbacks.
+# Applied only by the pre-deploy "migrate" task; application tasks run with Liquibase disabled.
+databaseChangeLog:
+  - include: { file: db/changelog/changes/001-org-hierarchy.sql }
+  - include: { file: db/changelog/changes/002-employees-and-grants.sql }
+  - include: { file: db/changelog/changes/003-audit-import-erasure.sql }
+  - include: { file: db/changelog/changes/004-authorization-server.sql }
+  - include: { file: db/changelog/changes/005-spring-session.sql }
+  - include: { file: db/changelog/changes/006-seed-roles.sql }
+  - include: { file: db/changelog/changes/007-employee-credentials.sql }
+  - include: { file: db/changelog/changes/008-drop-idp-subject.sql }
+  - include: { file: classpath:db/changelog/platform/outbox.sql }
+  - include: { file: classpath:db/changelog/platform/processed-message.sql }

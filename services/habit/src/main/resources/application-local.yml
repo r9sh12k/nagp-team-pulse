@@ -1,0 +1,36 @@
+# Local development against deployment/local/docker-compose.yml.
+spring:
+  datasource:
+    username: habit_app
+    password: habit_app
+  liquibase:
+    enabled: true
+    user: habit_migrator
+    password: habit_migrator
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:http://localhost:5173}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://localhost:8080/auth/oauth2/jwks}
+  cloud:
+    aws:
+      region:
+        static: eu-west-1
+      credentials:
+        access-key: local
+        secret-key: local
+      sqs:
+        endpoint: ${TP_SQS_ENDPOINT:http://localhost:9324}
+
+server:
+  port: 8082
+
+teampulse:
+  events:
+    queue: habit-service
+
+logging:
+  structured:
+    format:
+      console: ""

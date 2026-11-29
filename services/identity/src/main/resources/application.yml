@@ -1,0 +1,73 @@
+# identity-service configuration. Platform-wide defaults (virtual threads, graceful shutdown, JPA
+# conventions, management port 8081, JSON logs, OTLP) come from tp-starter-observability.
+# Environment-specific values are injected by the ECS task definition (ADR-024).
+spring:
+  application:
+    name: identity-service
+  datasource:
+    url: ${TP_DB_URL:jdbc:postgresql://localhost:5432/identity_db}
+    username: ${TP_DB_USER:identity_app}
+    password: ${TP_DB_PASSWORD:}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  session:
+    jdbc:
+      initialize-schema: never      # tables are created by Liquibase
+    timeout: 30m
+
+server:
+  port: 8080
+  forward-headers-strategy: framework   # CloudFront/ALB set X-Forwarded-*; needed for correct redirect URIs
+
+teampulse:
+  auth:
+    issuer: ${TP_AUTH_ISSUER:https://teampulse.example.com}
+    audience: teampulse-api
+    access-token-ttl: 10m
+    refresh-token-ttl: 8h
+    signing-keys: ${TP_AUTH_SIGNING_KEYS:}          # JWK set from Secrets Manager
+    active-key-id: ${TP_AUTH_ACTIVE_KID:}
+    allow-ephemeral-keys: false
+    # Sign-in: email + password on identity-service's own login page (the only sign-in method).
+    password-login:
+      max-failed-attempts: 5        # then the account is locked for `lockout`
+      lockout: 15m
+    bff-client:
+      client-id: web-bff
+      client-secret: ${TP_BFF_CLIENT_SECRET:}
+      redirect-uris:
+        - ${TP_PUBLIC_ORIGIN:https://teampulse.example.com}/bff/login/oauth2/code/teampulse
+      post-logout-redirect-uris:
+        - ${TP_PUBLIC_ORIGIN:https://teampulse.example.com}/
+    service-clients:
+      - client-id: event-tracking-service
+        client-secret: ${TP_CLIENT_SECRET_EVENT_TRACKING:}
+        scopes: [internal:habit.read]
+      - client-id: insight-service
+        client-secret: ${TP_CLIENT_SECRET_INSIGHT:}
+        scopes: [internal:tracking.read]
+  events:
+    source: teampulse.identity
+    producer: identity-service@${TP_VERSION:dev}
+    queue: ${TP_EVENTS_QUEUE:}
+    consumer-name: identity-service
+    outbox:
+      enabled: true
+  erasure:
+    # Every service and Lambda that stores personal data confirms with ErasureCompleted (ADR-030).
+    expected-services: habit-service,event-tracking-service,streak-calculator,challenge-service,challenge-progress,badge-evaluator,insight-aggregator,notification-service
+  bootstrap:
+    enabled: ${TP_BOOTSTRAP_ENABLED:false}
+    org-code: ${TP_BOOTSTRAP_ORG_CODE:ACME}
+    org-name: ${TP_BOOTSTRAP_ORG_NAME:Acme Group}
+    admin-employee-no: ${TP_BOOTSTRAP_ADMIN_NO:ADMIN-0001}
+    admin-email: ${TP_BOOTSTRAP_ADMIN_EMAIL:admin@example.com}
+    admin-display-name: ${TP_BOOTSTRAP_ADMIN_NAME:TeamPulse Admin}
+    admin-timezone: ${TP_BOOTSTRAP_ADMIN_TZ:UTC}
+    admin-initial-password: ${TP_BOOTSTRAP_ADMIN_PASSWORD:}   # set from Secrets Manager; never overwrites
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false

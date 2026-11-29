@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- event-tracking-service: activity logging with idempotency keys, outbox, retraction, progress/streak reads. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.teampulse</groupId>
+    <artifactId>event-tracking-context</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>event-tracking-service</artifactId>
+  <name>TeamPulse :: event-tracking-service</name>
+
+  <dependencies>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-web</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-security</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-persistence</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-messaging</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-observability</artifactId></dependency>
+
+    <!-- client-credentials tokens for the internal habit call (ADR-010) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-restclient</artifactId>
+    </dependency>
+    <!-- Resilience4j through Spring Cloud Circuit Breaker (ADR-019) -->
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>dynamodb</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.teampulse</groupId>
+      <artifactId>tp-test-support</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>${project.artifactId}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

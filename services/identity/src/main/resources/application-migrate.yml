@@ -1,0 +1,21 @@
+# Pre-deploy migration task (ADR-013): same image, run once with SPRING_PROFILES_ACTIVE=migrate and
+# the *_migrator credentials. Liquibase applies the changelog, then the process exits.
+spring:
+  main:
+    web-application-type: none
+  liquibase:
+    enabled: true
+    user: ${TP_DB_MIGRATOR_USER:identity_migrator}
+    password: ${TP_DB_MIGRATOR_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+teampulse:
+  migrate-and-exit: true
+  bootstrap:
+    enabled: false
+  events:
+    queue: ""
+    outbox:
+      enabled: false

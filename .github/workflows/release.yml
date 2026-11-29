@@ -1,0 +1,141 @@
+# Release one main commit to one AWS environment (docs/aws-deployment.md §4). Started by hand (or by a later
+# promotion step); staging and prod should require reviewers on their GitHub environments.
+#
+#   0. make sure every secret exists and has a value (generated once, never overwritten)
+#   1. resolve the commit's image digests and Lambda jars (published by ci.yml)
+#   2. phase 1 apply: only the one-off tasks and what they need (network, RDS, secrets, cluster)
+#   3. db-bootstrap task: databases + users + passwords (idempotent)
+#   4. migration task per service (Liquibase, backward-compatible changes only — ADR-013)
+#   5. phase 2 apply: everything — ECS services roll (circuit breaker rolls back on failure), Lambdas publish
+#   6. move each Lambda's "live" alias to its new version (rollback = point it back)
+#   7. build the SPA and publish it to S3, invalidate CloudFront
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, staging, prod]
+        default: dev
+      sha:
+        description: "Commit to release (default: the selected branch's head)"
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      ENV: ${{ inputs.environment }}
+      SHA: ${{ inputs.sha || github.sha }}
+      TF_DIR: deployment/aws/envs/${{ inputs.environment }}
+      SERVICES: identity-service habit-service event-tracking-service challenge-service insight-service notification-service web-bff
+      LAMBDAS: streak-calculator challenge-progress badge-evaluator insight-aggregator
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.SHA }}" }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}   # environment-level variable
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 7200
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_wrapper: false }
+
+      - name: 0. Secrets exist and have values (generates only empty ones; never prints a value)
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve \
+            -target=module.teampulse.aws_secretsmanager_secret.app \
+            -target=module.teampulse.aws_secretsmanager_secret.db
+          bash ../../scripts/init-secrets.sh "$ENV"
+
+      - name: 1. Resolve the release set of ${{ env.SHA }}
+        run: |
+          digests='{}'
+          for s in $SERVICES; do
+            d=$(aws ecr describe-images --repository-name teampulse/$s --image-ids imageTag=$SHA \
+                  --query 'imageDetails[0].imageDigest' --output text)
+            digests=$(jq --arg s "$s" --arg d "$d" '. + {($s): $d}' <<<"$digests")
+          done
+          versions='{}'
+          for f in $LAMBDAS; do
+            aws s3api head-object --bucket "${{ vars.ARTIFACT_BUCKET }}" --key "lambdas/$f/$SHA/$f-lambda.jar" >/dev/null
+            versions=$(jq --arg f "$f" --arg v "$SHA" '. + {($f): $v}' <<<"$versions")
+          done
+          jq -n --argjson d "$digests" --argjson v "$versions" '{image_digests: $d, lambda_artifact_versions: $v}' \
+            > "$TF_DIR/release.auto.tfvars.json"
+          cat "$TF_DIR/release.auto.tfvars.json"
+
+      - name: 2. Phase 1 apply (one-off tasks and their dependencies)
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          targets="-target=module.teampulse.aws_ecs_task_definition.db_bootstrap -target=module.teampulse.module.cluster"
+          for s in $SERVICES; do
+            targets="$targets -target=module.teampulse.module.service[\"$s\"].aws_ecs_task_definition.migrate"
+            targets="$targets -target=module.teampulse.module.service[\"$s\"].aws_security_group.this"
+          done
+          terraform apply -input=false -auto-approve $targets
+          terraform output -json pre_deploy > /tmp/pre.json
+
+      - name: 3 + 4. Database bootstrap, then migrations
+        run: |
+          cluster=$(jq -r .cluster_name /tmp/pre.json)
+          subnets=$(jq -r '.app_subnet_ids | join(",")' /tmp/pre.json)
+          run_task() {  # task-definition security-group name
+            arn=$(aws ecs run-task --cluster "$cluster" --launch-type FARGATE --task-definition "$1" \
+              --network-configuration "awsvpcConfiguration={subnets=[$subnets],securityGroups=[$2],assignPublicIp=DISABLED}" \
+              --query 'tasks[0].taskArn' --output text)
+            echo "$3: $arn"
+            aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$arn"
+            code=$(aws ecs describe-tasks --cluster "$cluster" --tasks "$arn" --query 'tasks[0].containers[0].exitCode' --output text)
+            [ "$code" = "0" ] || { echo "::error::$3 failed (exit $code) — see CloudWatch Logs"; exit 1; }
+          }
+          run_task "$(jq -r .db_bootstrap.task_definition /tmp/pre.json)" "$(jq -r .db_bootstrap.security_group_id /tmp/pre.json)" db-bootstrap
+          for s in $(jq -r '.migrate_task_definitions | keys[]' /tmp/pre.json); do
+            run_task "$(jq -r --arg s "$s" '.migrate_task_definitions[$s]' /tmp/pre.json)" \
+                     "$(jq -r --arg s "$s" '.service_security_groups[$s]' /tmp/pre.json)" "migrate $s"
+          done
+
+      - name: 5. Phase 2 apply (services roll, Lambdas publish new versions)
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform apply -input=false -auto-approve
+          terraform output -json release > /tmp/release.json
+
+      - name: Wait for every service to be stable
+        run: |
+          cluster=$(jq -r .cluster_name /tmp/release.json)
+          aws ecs wait services-stable --cluster "$cluster" --services $(jq -r '.services[].service_name' /tmp/release.json)
+
+      - name: 6. Move each Lambda's live alias to its newest version
+        run: |
+          for fn in $(jq -r '.lambda_functions[]' /tmp/release.json); do
+            v=$(aws lambda list-versions-by-function --function-name "$fn" \
+                  --query 'Versions[?Version!=`$LATEST`]|[-1].Version' --output text)
+            aws lambda update-alias --function-name "$fn" --name live --function-version "$v" >/dev/null
+            echo "$fn: live -> $v"
+          done
+
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: 7. Publish the SPA
+        working-directory: web
+        run: |
+          npm ci && npm run build
+          bucket=$(jq -r .spa_bucket /tmp/release.json)
+          aws s3 sync build/_app/immutable "s3://$bucket/_app/immutable" --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync build "s3://$bucket" --delete --exclude "_app/immutable/*" --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "$(jq -r .cloudfront_distribution_id /tmp/release.json)" \
+            --paths "/index.html" "/" >/dev/null
+          echo "Released $SHA to $ENV"

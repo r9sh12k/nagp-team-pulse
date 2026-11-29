@@ -1,0 +1,42 @@
+# Local development against deployment/local/docker-compose.yml.
+spring:
+  mail:
+    host: ${TP_SMTP_HOST:localhost}      # Mailpit
+    port: 1025
+  datasource:
+    username: notification_app
+    password: notification_app
+  liquibase:
+    enabled: true
+    user: notification_migrator
+    password: notification_migrator
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:http://localhost:5173}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://localhost:8080/auth/oauth2/jwks}
+  cloud:
+    aws:
+      region:
+        static: eu-west-1
+      credentials:
+        access-key: local
+        secret-key: local
+      sqs:
+        endpoint: ${TP_SQS_ENDPOINT:http://localhost:9324}
+
+server:
+  port: 8086
+
+teampulse:
+  events:
+    queue: notification-service
+  notifications:
+    email:
+      provider: smtp
+
+logging:
+  structured:
+    format:
+      console: ""

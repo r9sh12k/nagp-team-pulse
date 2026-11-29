@@ -1,0 +1,153 @@
+# CI for the whole monorepo (ADR-032). Pull requests run only what their changes touch; every push to main builds
+# and publishes a complete release set for that commit — one image per service and one jar per Lambda, all tagged
+# with the git SHA — so .github/workflows/release.yml can deploy any main commit to any environment.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write   # OIDC to AWS: no stored keys
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.f.outputs.backend }}
+      web: ${{ steps.f.outputs.web }}
+      infra: ${{ steps.f.outputs.infra }}
+      local: ${{ steps.f.outputs.local }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: f
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend: [pom.xml, 'platform/**', 'services/**', 'deployment/local/event-router/**']
+            web: ['web/**']
+            infra: ['deployment/aws/**']
+            local: ['deployment/local/**']
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "25", cache: maven }
+      # Unit, architecture and Testcontainers integration tests (Docker is available on the runner)
+      - run: ./mvnw -B verify -Pcoverage-gate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          retention-days: 7
+          path: |
+            services/*/target/*.jar
+            services/*/service/target/*.jar
+            services/*/functions/*/target/*-lambda.jar
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run verify          # svelte-check, unit tests, production build (CSP-safe bootstrap)
+
+  infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: deployment/aws } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - name: Validate every root
+        run: |
+          for root in bootstrap envs/dev envs/staging envs/prod; do
+            (cd "$root" && terraform init -backend=false -input=false && terraform validate)
+          done
+      - uses: terraform-linters/setup-tflint@v4
+      - run: tflint --recursive
+      - uses: bridgecrewio/checkov-action@v12
+        with: { directory: deployment/aws, framework: terraform }
+
+  local-stack:
+    needs: changes
+    if: needs.changes.outputs.local == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f deployment/local/docker-compose.yml config --quiet
+      - run: shellcheck deployment/local/*.sh
+
+  # ------------------------------------------------------------------ main only: publish the release set
+  # Skipped until the AWS bootstrap's outputs are set as repository variables (docs/aws-deployment.md §3).
+  images:
+    if: github.ref == 'refs/heads/main' && vars.AWS_CI_ROLE_ARN != ''
+    needs: backend
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: identity-service, dir: services/identity, jar: target/identity-service.jar }
+          - { name: habit-service, dir: services/habit, jar: target/habit-service.jar }
+          - { name: event-tracking-service, dir: services/event-tracking, jar: service/target/event-tracking-service.jar }
+          - { name: challenge-service, dir: services/challenge, jar: service/target/challenge-service.jar }
+          - { name: insight-service, dir: services/insight, jar: service/target/insight-service.jar }
+          - { name: notification-service, dir: services/notification, jar: target/notification-service.jar }
+          - { name: web-bff, dir: services/web-bff, jar: target/web-bff.jar }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: jars, path: services }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "${{ vars.AWS_CI_ROLE_ARN }}", aws-region: "${{ vars.AWS_REGION }}" }
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build (ARM64, layered jar; tag = git SHA, immutable)
+        working-directory: ${{ matrix.dir }}
+        run: |
+          docker buildx build --platform linux/arm64 --load \
+            --build-arg JAR_FILE=${{ matrix.jar }} \
+            -t ${{ steps.ecr.outputs.registry }}/teampulse/${{ matrix.name }}:${{ github.sha }} .
+      - name: Scan (fail on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.ecr.outputs.registry }}/teampulse/${{ matrix.name }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - run: docker push ${{ steps.ecr.outputs.registry }}/teampulse/${{ matrix.name }}:${{ github.sha }}
+
+  lambdas:
+    if: github.ref == 'refs/heads/main' && vars.AWS_CI_ROLE_ARN != ''
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: jars, path: services }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "${{ vars.AWS_CI_ROLE_ARN }}", aws-region: "${{ vars.AWS_REGION }}" }
+      - name: Upload the four Lambda jars (key = lambdas/<function>/<sha>/<function>-lambda.jar)
+        run: |
+          for f in event-tracking/functions/streak-calculator challenge/functions/challenge-progress \
+                   challenge/functions/badge-evaluator insight/functions/insight-aggregator; do
+            fn=$(basename "$f")
+            aws s3 cp services/$f/target/$fn-*-lambda.jar \
+              s3://${{ vars.ARTIFACT_BUCKET }}/lambdas/$fn/${{ github.sha }}/$fn-lambda.jar
+          done

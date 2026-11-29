@@ -1,0 +1,28 @@
+# Local development against deployment/local/docker-compose.yml (DynamoDB Local on :8000 via
+# AWS_ENDPOINT_URL_DYNAMODB, set by the workspace's run script).
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:http://localhost:5173}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://localhost:8080/auth/oauth2/jwks}
+      client:
+        registration:
+          internal:
+            client-secret: local-insight-secret-0123456789
+        provider:
+          teampulse:
+            token-uri: ${TP_AUTH_TOKEN_URI:http://localhost:8080/auth/oauth2/token}
+
+server:
+  port: 8085
+
+teampulse:
+  event-tracking:
+    base-url: ${TP_TRACKING_INTERNAL_URL:http://localhost:8083}
+
+logging:
+  structured:
+    format:
+      console: ""

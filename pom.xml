@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TeamPulse monorepo build (ADR-032): one Maven reactor for the platform libraries, every service with its
+  Lambdas, and the local event router. Modules still deploy independently; the reactor only removes the
+  "publish the platform, then bump every consumer" step.
+
+    ./mvnw verify                          build and test everything
+    ./mvnw -pl services/habit -am verify   one service and what it depends on
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.teampulse</groupId>
+  <artifactId>teampulse</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>TeamPulse (monorepo)</name>
+
+  <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <maven.install.skip>true</maven.install.skip>
+  </properties>
+
+  <modules>
+    <module>platform</module>
+    <module>services/identity</module>
+    <module>services/habit</module>
+    <module>services/event-tracking</module>
+    <module>services/challenge</module>
+    <module>services/insight</module>
+    <module>services/notification</module>
+    <module>services/web-bff</module>
+    <module>deployment/local/event-router</module>
+  </modules>
+</project>

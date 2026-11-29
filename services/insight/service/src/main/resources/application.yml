@@ -1,0 +1,36 @@
+# insight-service configuration (platform defaults come from tp-starter-observability).
+# No datasource: insight-service is a pure read side over DynamoDB (Backend.md §5.6).
+spring:
+  application:
+    name: insight-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:https://teampulse.example.com}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://identity-service:8080/auth/oauth2/jwks}
+          audiences: teampulse-api
+      client:
+        registration:
+          internal:
+            provider: teampulse
+            client-id: insight-service
+            client-secret: ${TP_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+            scope: internal:tracking.read
+        provider:
+          teampulse:
+            token-uri: ${TP_AUTH_TOKEN_URI:http://identity-service:8080/auth/oauth2/token}
+
+server:
+  port: 8080
+
+teampulse:
+  dynamodb:
+    insights-table: ${TP_INSIGHTS_TABLE:tp-insights}
+  event-tracking:
+    base-url: ${TP_EVENT_TRACKING_URL:http://event-tracking-service:8080}
+  insights:
+    # k-anonymity threshold (rule P2); tunable at runtime through Parameter Store (ADR-024)
+    k-threshold: ${TP_K_THRESHOLD:5}
+    default-days: 30

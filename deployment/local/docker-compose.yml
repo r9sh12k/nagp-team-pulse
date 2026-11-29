@@ -1,0 +1,239 @@
+# TeamPulse on one machine — the whole system, built from source, with one command:
+#
+#   docker compose -f deployment/local/docker-compose.yml up -d --build      (or: ./deployment/local/start.sh)
+#
+# then open http://localhost:5173 and sign in as admin@teampulse.local / TeamPulse@2026 (more users: README.md).
+#
+# AWS services are replaced by local stand-ins: PostgreSQL 18 for RDS, DynamoDB Local, ElasticMQ for SQS, the
+# local event router for EventBridge + Lambda, Mailpit for SES, and an nginx gateway for CloudFront + ALB.
+# Everything else — code, configuration shape, event routing (deployment/aws/events/routing.yaml) — is the same.
+# Details: docs/local-deployment.md
+
+name: teampulse-local
+
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 640m
+  networks: [teampulse]
+x-env: &env
+  SPRING_PROFILES_ACTIVE: local
+  TP_ENV: local
+  TP_OTLP_EXPORT: "false"
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ""
+  # AWS SDK → local stand-ins (dummy credentials; nothing leaves the machine)
+  AWS_REGION: eu-west-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  AWS_ENDPOINT_URL_DYNAMODB: http://dynamodb:8000
+  AWS_ENDPOINT_URL_SQS: http://elasticmq:9324
+  AWS_ENDPOINT_URL_EVENTBRIDGE: http://event-router:4010
+  TP_SQS_ENDPOINT: http://elasticmq:9324
+  TP_STREAKS_TABLE: tp-streaks
+  TP_CHALLENGE_TABLE: tp-challenge
+  TP_INSIGHTS_TABLE: tp-insights
+  # One public origin (the gateway), back-channel calls straight to identity-service
+  TP_PUBLIC_ORIGIN: http://localhost:5173
+  TP_AUTH_ISSUER: http://localhost:5173
+  TP_AUTH_JWKS_URI: http://identity:8080/auth/oauth2/jwks
+  TP_AUTH_TOKEN_URI: http://identity:8080/auth/oauth2/token
+  TP_AUTH_USERINFO_URI: http://identity:8080/auth/userinfo
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 40
+  start_period: 40s
+x-build: &build
+  context: ../..
+  dockerfile: deployment/local/Dockerfile
+
+services:
+  # ---------------------------------------------------------------- infrastructure
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tp_admin
+      POSTGRES_PASSWORD: tp_admin
+      POSTGRES_DB: postgres
+    ports: ["5432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./config/postgres-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tp_admin"]
+      interval: 5s
+      retries: 20
+    networks: [teampulse]
+
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    restart: unless-stopped
+    user: root
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/data"]   # on disk: survives restarts
+    ports: ["8000:8000"]
+    volumes: [dynamodb-data:/data]
+    networks: [teampulse]
+
+  elasticmq:
+    image: softwaremill/elasticmq-native:latest
+    restart: unless-stopped
+    ports: ["9324:9324"]
+    networks: [teampulse]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports: ["8025:8025"]          # every email the app sends: http://localhost:8025
+    networks: [teampulse]
+
+  # ---------------------------------------------------------------- EventBridge + Lambda stand-in
+  event-router:
+    <<: *java
+    mem_limit: 512m
+    image: teampulse-local/event-router
+    build: { <<: *build, target: event-router }
+    environment:
+      <<: *env
+      TP_ROUTING_FILE: /config/routing.yaml
+      TP_PARTICIPANT_HMAC_KEY: local-participant-hmac-key-0123456789abcdef
+      TP_TICK_SPEEDUP: "15"        # the 15-minute reminder tick fires every minute
+    volumes:
+      - ../aws/events/routing.yaml:/config/routing.yaml:ro   # the same routing Terraform deploys
+    depends_on: [elasticmq, dynamodb]
+
+  # ---------------------------------------------------------------- services
+  identity:
+    <<: *java
+    image: teampulse-local/identity
+    build: { <<: *build, target: identity }
+    environment:
+      <<: *env
+      TP_DB_URL: jdbc:postgresql://postgres:5432/identity_db
+      MANAGEMENT_SERVER_PORT: "9180"
+    healthcheck: { <<: *health, test: ["CMD", "curl", "-fsS", "http://localhost:9180/actuator/health/readiness"] }
+    depends_on:
+      postgres: { condition: service_healthy }
+      elasticmq: { condition: service_started }
+
+  habit:
+    <<: *java
+    image: teampulse-local/habit
+    build: { <<: *build, target: habit }
+    environment:
+      <<: *env
+      TP_DB_URL: jdbc:postgresql://postgres:5432/habit_db
+      MANAGEMENT_SERVER_PORT: "9182"
+    healthcheck: { <<: *health, test: ["CMD", "curl", "-fsS", "http://localhost:9182/actuator/health/readiness"] }
+    depends_on: { identity: { condition: service_healthy } }
+
+  event-tracking:
+    <<: *java
+    image: teampulse-local/event-tracking
+    build: { <<: *build, target: event-tracking }
+    environment:
+      <<: *env
+      TP_DB_URL: jdbc:postgresql://postgres:5432/tracking_db
+      TP_HABIT_INTERNAL_URL: http://habit:8082
+      MANAGEMENT_SERVER_PORT: "9183"
+    healthcheck: { <<: *health, test: ["CMD", "curl", "-fsS", "http://localhost:9183/actuator/health/readiness"] }
+    depends_on: { identity: { condition: service_healthy } }
+
+  challenge:
+    <<: *java
+    image: teampulse-local/challenge
+    build: { <<: *build, target: challenge }
+    environment:
+      <<: *env
+      TP_DB_URL: jdbc:postgresql://postgres:5432/challenge_db
+      MANAGEMENT_SERVER_PORT: "9184"
+    healthcheck: { <<: *health, test: ["CMD", "curl", "-fsS", "http://localhost:9184/actuator/health/readiness"] }
+    depends_on: { identity: { condition: service_healthy } }
+
+  insight:
+    <<: *java
+    image: teampulse-local/insight
+    build: { <<: *build, target: insight }
+    environment:
+      <<: *env
+      TP_TRACKING_INTERNAL_URL: http://event-tracking:8083
+      MANAGEMENT_SERVER_PORT: "9185"
+    healthcheck: { <<: *health, test: ["CMD", "curl", "-fsS", "http://localhost:9185/actuator/health/readiness"] }
+    depends_on: { identity: { condition: service_healthy } }
+
+  notification:
+    <<: *java
+    image: teampulse-local/notification
+    build: { <<: *build, target: notification }
+    environment:
+      <<: *env
+      TP_DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      TP_SMTP_HOST: mailpit
+      MANAGEMENT_SERVER_PORT: "9186"
+    healthcheck: { <<: *health, test: ["CMD", "curl", "-fsS", "http://localhost:9186/actuator/health/readiness"] }
+    depends_on: { identity: { condition: service_healthy } }
+
+  # web-bff shares one network namespace with the gateway (owned by "edge"): the issuer it discovers at start-up,
+  # http://localhost:5173, is then the gateway, exactly as the browser sees it.
+  web-bff:
+    restart: unless-stopped
+    mem_limit: 640m
+    image: teampulse-local/web-bff
+    build: { <<: *build, target: web-bff }
+    network_mode: service:edge
+    environment:
+      <<: *env
+      TP_DB_URL: jdbc:postgresql://postgres:5432/bff_db
+      TP_IDENTITY_URL: http://identity:8080
+      TP_HABIT_URL: http://habit:8082
+      TP_EVENT_TRACKING_URL: http://event-tracking:8083
+      TP_CHALLENGE_URL: http://challenge:8084
+      TP_INSIGHT_URL: http://insight:8085
+      TP_NOTIFICATION_URL: http://notification:8086
+      MANAGEMENT_SERVER_PORT: "9188"
+    healthcheck: { <<: *health, test: ["CMD", "curl", "-fsS", "http://localhost:9188/actuator/health/readiness"] }
+    depends_on:
+      gateway: { condition: service_started }
+      identity: { condition: service_healthy }
+
+  # ---------------------------------------------------------------- front door (CloudFront + ALB stand-in)
+  # "edge" only owns the shared network namespace and port 5173. It never changes, so rebuilding the gateway
+  # (every web change) or restarting web-bff never cuts the other off.
+  edge:
+    image: python:3.12-alpine
+    command: ["sleep", "infinity"]
+    init: true
+    restart: unless-stopped
+    ports: ["5173:5173"]          # the app: http://localhost:5173
+    networks: [teampulse]
+
+  gateway:
+    image: teampulse-local/gateway
+    build: { context: ../.., dockerfile: deployment/local/gateway/Dockerfile }
+    restart: unless-stopped
+    network_mode: service:edge
+    depends_on: [edge]
+
+  # ---------------------------------------------------------------- demo data (runs once, idempotent)
+  seed:
+    image: python:3.12-alpine
+    network_mode: service:edge      # signs in through http://localhost:5173 like a browser
+    working_dir: /scripts
+    volumes: [./scripts:/scripts:ro]
+    environment: { PYTHONDONTWRITEBYTECODE: "1" }
+    command: ["python", "seed-demo.py", "--wait"]
+    restart: "no"
+    depends_on:
+      web-bff: { condition: service_healthy }
+      habit: { condition: service_healthy }
+      event-tracking: { condition: service_healthy }
+      challenge: { condition: service_healthy }
+      insight: { condition: service_healthy }
+      notification: { condition: service_healthy }
+      event-router: { condition: service_started }
+
+networks:
+  teampulse: {}
+
+volumes:
+  postgres-data:
+  dynamodb-data:

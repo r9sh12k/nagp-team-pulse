@@ -1,0 +1,158 @@
+/* Native form controls, styled once. Components and pages use these classes instead of re-styling inputs. */
+
+.input,
+.select,
+.textarea {
+	width: 100%;
+	min-height: 38px;
+	padding: 0 var(--tp-space-3);
+	background: var(--tp-surface);
+	border: 1px solid var(--tp-border-strong);
+	border-radius: var(--tp-radius-md);
+	color: var(--tp-text);
+	font-size: var(--tp-text-md);
+	transition:
+		border-color var(--tp-duration-fast) var(--tp-ease),
+		box-shadow var(--tp-duration-fast) var(--tp-ease);
+}
+
+.textarea {
+	min-height: 88px;
+	padding: var(--tp-space-2) var(--tp-space-3);
+	resize: vertical;
+}
+
+.select {
+	appearance: none;
+	padding-right: 2rem;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2387918c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 0.6rem center;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+	color: var(--tp-text-3);
+}
+
+.input:hover,
+.select:hover,
+.textarea:hover {
+	border-color: var(--tp-text-3);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+	outline: none;
+	border-color: var(--tp-accent);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--tp-accent) 18%, transparent);
+}
+
+.input[aria-invalid='true'],
+.select[aria-invalid='true'] {
+	border-color: var(--tp-danger);
+}
+
+.input:disabled,
+.select:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.input[type='date'],
+.input[type='time'] {
+	font-variant-numeric: tabular-nums;
+}
+
+.input-sm,
+.select.input-sm {
+	min-height: 32px;
+	font-size: var(--tp-text-sm);
+	border-radius: var(--tp-radius-sm);
+}
+
+.check {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--tp-space-2);
+	cursor: pointer;
+	user-select: none;
+}
+
+.check input {
+	width: 16px;
+	height: 16px;
+	accent-color: var(--tp-accent);
+}
+
+/* Data tables */
+.table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--tp-border);
+	border-radius: var(--tp-radius-lg);
+	background: var(--tp-surface);
+}
+
+.table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--tp-text-md);
+}
+
+.table th {
+	position: sticky;
+	top: 0;
+	background: var(--tp-surface);
+	text-align: left;
+	font-size: var(--tp-text-xs);
+	font-weight: 500;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--tp-text-3);
+	padding: var(--tp-space-3) var(--tp-space-4);
+	border-bottom: 1px solid var(--tp-border);
+	white-space: nowrap;
+}
+
+.table td {
+	padding: var(--tp-space-3) var(--tp-space-4);
+	border-bottom: 1px solid var(--tp-border);
+	vertical-align: middle;
+}
+
+.table tr:last-child td {
+	border-bottom: 0;
+}
+
+.table tbody tr {
+	transition: background-color var(--tp-duration-fast) var(--tp-ease);
+}
+
+.table tbody tr:hover {
+	background: var(--tp-surface-2);
+}
+
+.table .right {
+	text-align: right;
+}
+
+.link {
+	color: var(--tp-accent-ink);
+	font-weight: 500;
+}
+
+.link:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+kbd {
+	font-family: var(--tp-font-sans);
+	font-size: 11px;
+	padding: 1px 5px;
+	border-radius: 4px;
+	border: 1px solid var(--tp-border-strong);
+	background: var(--tp-surface-2);
+	color: var(--tp-text-2);
+}

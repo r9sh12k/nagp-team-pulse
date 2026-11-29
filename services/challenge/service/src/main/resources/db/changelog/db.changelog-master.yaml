@@ -1,0 +1,8 @@
+# challenge_db changelog (ADR-013). Applied by the pre-deploy migrate task only.
+databaseChangeLog:
+  - include: { file: db/changelog/changes/001-challenges.sql }
+  - include: { file: db/changelog/changes/002-unique-alias.sql }
+  - include: { file: classpath:db/changelog/platform/idempotency-key.sql }
+  - include: { file: classpath:db/changelog/platform/outbox.sql }
+  - include: { file: classpath:db/changelog/platform/processed-message.sql }
+  - include: { file: classpath:db/changelog/platform/node-ref.sql }

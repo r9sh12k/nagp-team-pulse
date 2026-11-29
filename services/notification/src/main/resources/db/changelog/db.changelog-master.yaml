@@ -1,0 +1,5 @@
+# notification_db changelog (ADR-013). Applied by the pre-deploy migrate task only.
+databaseChangeLog:
+  - include: { file: db/changelog/changes/001-notifications.sql }
+  - include: { file: classpath:db/changelog/platform/outbox.sql }
+  - include: { file: classpath:db/changelog/platform/processed-message.sql }

@@ -1,0 +1,63 @@
+# event-tracking-service configuration (platform defaults come from tp-starter-observability).
+spring:
+  application:
+    name: event-tracking-service
+  datasource:
+    url: ${TP_DB_URL:jdbc:postgresql://localhost:5432/tracking_db}
+    username: ${TP_DB_USER:tracking_app}
+    password: ${TP_DB_PASSWORD:}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${TP_AUTH_ISSUER:https://teampulse.example.com}
+          jwk-set-uri: ${TP_AUTH_JWKS_URI:http://identity-service:8080/auth/oauth2/jwks}
+          audiences: teampulse-api
+      client:
+        # Client-credentials client for the internal habit API (ADR-010).
+        registration:
+          internal:
+            provider: teampulse
+            client-id: event-tracking-service
+            client-secret: ${TP_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+            scope: internal:habit.read
+        provider:
+          teampulse:
+            token-uri: ${TP_AUTH_TOKEN_URI:http://identity-service:8080/auth/oauth2/token}
+
+server:
+  port: 8080
+
+# Resilience defaults of Backend.md §9.2 for the habit-service fallback call.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 50
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 2s
+        slow-call-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 2s
+
+teampulse:
+  habit-service:
+    base-url: ${TP_HABIT_SERVICE_URL:http://habit-service:8080}
+  dynamodb:
+    streaks-table: ${TP_STREAKS_TABLE:tp-streaks}
+  events:
+    source: teampulse.tracking
+    producer: event-tracking-service@${TP_VERSION:dev}
+    queue: ${TP_EVENTS_QUEUE:}
+    consumer-name: event-tracking-service
+    outbox:
+      enabled: true

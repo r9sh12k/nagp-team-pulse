@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  identity-service: employee sign-in (Authorization Server with an email + password login page), the
+  Org -> BU -> Account -> Project -> Employee hierarchy and scoped role grants (Backend.md section 5.2).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.teampulse</groupId>
+    <artifactId>tp-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../platform/tp-parent/pom.xml</relativePath>
+  </parent>
+
+  <artifactId>identity-service</artifactId>
+  <name>TeamPulse :: identity-service</name>
+
+  <dependencies>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-web</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-security</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-persistence</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-messaging</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-starter-observability</artifactId></dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-authorization-server</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-session-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.teampulse</groupId>
+      <artifactId>tp-test-support</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>${project.artifactId}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

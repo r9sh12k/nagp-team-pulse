@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Local event router (development only, Backend.md section 10.3). Reads deployment/aws/events/routing.yaml,
+  emulates EventBridge PutEvents, fans events out to ElasticMQ queues for services and invokes the Lambda
+  handlers in-process, and emits the Scheduler ticks. Depends on the Lambda modules of the bounded
+  contexts in the same reactor (the reactor orders the build).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.teampulse</groupId>
+    <artifactId>tp-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../../platform/tp-parent/pom.xml</relativePath>
+  </parent>
+
+  <artifactId>local-event-router</artifactId>
+  <name>TeamPulse :: local-event-router (dev tool)</name>
+
+  <properties>
+    <main.class>com.teampulse.tools.router.LocalEventRouter</main.class>
+  </properties>
+
+  <dependencies>
+    <dependency><groupId>com.teampulse</groupId><artifactId>tp-lambda-support</artifactId></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>streak-calculator</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>challenge-progress</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>badge-evaluator</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.teampulse</groupId><artifactId>insight-aggregator</artifactId><version>${project.version}</version></dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>sqs</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.yaml</groupId>
+      <artifactId>snakeyaml</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.7.0</version>
+        <configuration>
+          <mainClass>${main.class}</mainClass>
+        </configuration>
+      </plugin>
+      <!-- The router's image (deployment/local/Dockerfile) runs it from a classpath directory: copy the runtime
+           dependencies, the four Lambdas included, next to the jar at package time. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>runtime-classpath</id>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <includeScope>runtime</includeScope>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

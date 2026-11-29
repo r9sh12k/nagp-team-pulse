@@ -1,0 +1,2 @@
+com.teampulse.messaging.TeamPulseMessagingAutoConfiguration
+com.teampulse.messaging.nodes.NodeDirectoryAutoConfiguration
