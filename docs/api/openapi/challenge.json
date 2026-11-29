@@ -1,0 +1,1040 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TeamPulse Challenge API",
+    "version": "v1",
+    "description": "Challenges, enrolment, leaderboards, badges.\n\nAll calls go through web-bff on the public origin: sign in first (GET /bff/login), then send the session cookie, plus X-XSRF-TOKEN on writes. Errors are RFC 9457 Problem Details."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5173",
+      "description": "Local stack (deployment/local, nginx gateway)"
+    },
+    {
+      "url": "https://{domain}",
+      "description": "AWS (CloudFront)",
+      "variables": {
+        "domain": {
+          "default": "dev.teampulse.example.com"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/api/v1/challenges": {
+      "get": {
+        "tags": [
+          "Challenge"
+        ],
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "eligible",
+              "pattern": "eligible|managed"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "PUBLISHED",
+                  "ACTIVE",
+                  "COMPLETED",
+                  "CANCELLED"
+                ]
+              }
+            }
+          },
+          {
+            "name": "activityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageChallengeView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List challenges"
+      },
+      "post": {
+        "tags": [
+          "Challenge"
+        ],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create challenge"
+      }
+    },
+    "/api/v1/challenges/{id}/publish": {
+      "post": {
+        "tags": [
+          "Challenge"
+        ],
+        "operationId": "publish",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Publish challenge"
+      }
+    },
+    "/api/v1/challenges/{id}/enrollments": {
+      "post": {
+        "tags": [
+          "Participation"
+        ],
+        "operationId": "join",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Join challenge"
+      }
+    },
+    "/api/v1/challenges/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Challenge"
+        ],
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel challenge"
+      }
+    },
+    "/api/v1/badge-definitions": {
+      "get": {
+        "tags": [
+          "Badge Definition"
+        ],
+        "operationId": "list_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BadgeDefinitionView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List badge definitions"
+      },
+      "post": {
+        "tags": [
+          "Badge Definition"
+        ],
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BadgeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeDefinitionView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create badge definition"
+      }
+    },
+    "/api/v1/badge-definitions/publish": {
+      "post": {
+        "tags": [
+          "Badge Definition"
+        ],
+        "operationId": "publish_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedRules"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Publish badge rules"
+      }
+    },
+    "/api/v1/challenges/{id}": {
+      "get": {
+        "tags": [
+          "Challenge"
+        ],
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get challenge"
+      },
+      "patch": {
+        "tags": [
+          "Challenge"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update challenge"
+      }
+    },
+    "/api/v1/challenges/{id}/enrollments/me": {
+      "delete": {
+        "tags": [
+          "Participation"
+        ],
+        "operationId": "leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Leave challenge"
+      },
+      "patch": {
+        "tags": [
+          "Participation"
+        ],
+        "operationId": "updateMine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update my enrolment (alias, leaderboard opt-in)"
+      }
+    },
+    "/api/v1/badge-definitions/{code}": {
+      "patch": {
+        "tags": [
+          "Badge Definition"
+        ],
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BadgeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeDefinitionView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update badge definition"
+      }
+    },
+    "/api/v1/me/badges": {
+      "get": {
+        "tags": [
+          "Participation"
+        ],
+        "operationId": "myBadges",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AwardedBadge"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "My badges"
+      }
+    },
+    "/api/v1/challenges/{id}/progress/me": {
+      "get": {
+        "tags": [
+          "Participation"
+        ],
+        "operationId": "myProgress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProgress"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My progress in a challenge"
+      }
+    },
+    "/api/v1/challenges/{id}/leaderboard": {
+      "get": {
+        "tags": [
+          "Participation"
+        ],
+        "operationId": "leaderboard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "team"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Challenge leaderboard"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ChallengeRequest": {
+        "type": "object",
+        "properties": {
+          "scopeNodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "teamLevel": {
+            "type": "string",
+            "enum": [
+              "ORG",
+              "BU",
+              "ACCOUNT",
+              "PROJECT"
+            ]
+          },
+          "activityTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "SUM_QUANTITY",
+              "ACTIVE_DAYS",
+              "COUNT_EVENTS"
+            ]
+          },
+          "dailyCap": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "goalValue": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "minTeamSize": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 5
+          }
+        },
+        "required": [
+          "activityTypes",
+          "endDate",
+          "name",
+          "scopeNodeId",
+          "startDate",
+          "teamLevel"
+        ]
+      },
+      "ChallengeView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "scopeNodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teamLevel": {
+            "type": "string",
+            "enum": [
+              "ORG",
+              "BU",
+              "ACCOUNT",
+              "PROJECT"
+            ]
+          },
+          "activityTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "SUM_QUANTITY",
+              "ACTIVE_DAYS",
+              "COUNT_EVENTS"
+            ]
+          },
+          "dailyCap": {
+            "type": "number"
+          },
+          "goalValue": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "minTeamSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "ACTIVE",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "VisibilityRequest": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "leaderboardOptIn": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EnrollmentView": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teamNodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "leaderboardOptIn": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "BadgeRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "[A-Z][A-Z0-9_]{1,39}"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "STREAK_REACHED",
+              "FIRST_ACTIVITY",
+              "TOTAL_QUANTITY",
+              "CHALLENGE_COMPLETED",
+              "TEAM_PODIUM"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "ruleType"
+        ]
+      },
+      "BadgeDefinitionView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "STREAK_REACHED",
+              "FIRST_ACTIVITY",
+              "TOTAL_QUANTITY",
+              "CHALLENGE_COMPLETED",
+              "TEAM_PODIUM"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublishedRules": {
+        "type": "object",
+        "properties": {
+          "ruleVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rules": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AwardedBadge": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "awardedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CursorPageChallengeView": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChallengeView"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "MyProgress": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teamNodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "type": "number"
+          },
+          "progressPercent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "IndividualEntry": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "points": {
+            "type": "number"
+          }
+        }
+      },
+      "LeaderboardResponse": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamBoard"
+          },
+          "individuals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualEntry"
+            }
+          }
+        }
+      },
+      "TeamBoard": {
+        "type": "object",
+        "properties": {
+          "standings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamStanding"
+            }
+          },
+          "myTeamNodeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TeamStanding": {
+        "type": "object",
+        "properties": {
+          "teamNodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": "number"
+          },
+          "participationRate": {
+            "type": "number"
+          },
+          "enoughParticipants": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "tp_session",
+        "description": "Browser session issued by web-bff after sign-in (`__Host-tp_session` in AWS). Sign in at /bff/login; the browser never holds an access token."
+      },
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-XSRF-TOKEN",
+        "description": "Required on POST, PUT, PATCH and DELETE: the value of the XSRF-TOKEN cookie (or `csrfToken` from GET /bff/me)."
+      }
+    }
+  },
+  "security": [
+    {
+      "session": [],
+      "csrf": []
+    }
+  ]
+}

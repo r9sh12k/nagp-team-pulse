@@ -124,7 +124,8 @@ flowchart LR
 - **Rollback.** An ECS deployment circuit breaker covers services. For Lambdas, point the `live` alias back. For
   the SPA, re-run the release with the previous SHA.
 
-Step by step: [`aws-deployment.md`](aws-deployment.md). Running locally: [`local-deployment.md`](local-deployment.md).
+Step by step: [`aws-deployment.md`](aws-deployment.md). Network design: [`networking.md`](networking.md). Running locally: [`local-deployment.md`](local-deployment.md).
+User workflows per role: [`user-workflows.md`](user-workflows.md). API reference, Swagger and Postman: [`api/README.md`](api/README.md).
 
 ## 6. Security summary
 

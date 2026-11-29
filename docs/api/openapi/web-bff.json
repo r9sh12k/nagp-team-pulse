@@ -1,0 +1,144 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TeamPulse web-bff (session) API",
+    "version": "v1",
+    "description": "Sign-in, session and sign-out. Every /api/v1/** path of the other specs is relayed by web-bff to the owning service with the user's access token."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5173",
+      "description": "Local stack (deployment/local, nginx gateway)"
+    },
+    {
+      "url": "https://{domain}",
+      "description": "AWS (CloudFront)",
+      "variables": {
+        "domain": {
+          "default": "dev.teampulse.example.com"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "tp_session",
+        "description": "Browser session issued by web-bff after sign-in (`__Host-tp_session` in AWS). Sign in at /bff/login; the browser never holds an access token."
+      },
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-XSRF-TOKEN",
+        "description": "Required on POST, PUT, PATCH and DELETE: the value of the XSRF-TOKEN cookie (or `csrfToken` from GET /bff/me)."
+      }
+    },
+    "schemas": {
+      "Me": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "homePath": {
+                "type": "string"
+              },
+              "grants": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "csrfHeaderName": {
+            "type": "string",
+            "example": "X-XSRF-TOKEN"
+          },
+          "csrfToken": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/bff/login": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "operationId": "login",
+        "security": [],
+        "summary": "Start sign-in",
+        "description": "Redirects to identity-service's email + password page (OAuth 2.1 authorization code + PKCE). After sign-in the browser returns to the app with a session cookie.",
+        "responses": {
+          "302": {
+            "description": "Redirect to /auth/login"
+          }
+        }
+      }
+    },
+    "/bff/me": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "operationId": "me",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Who am I, plus the CSRF token for writes",
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        }
+      }
+    },
+    "/bff/logout": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "operationId": "logout",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Sign out (also ends the identity session)",
+        "responses": {
+          "302": {
+            "description": "Redirect to the login page"
+          }
+        }
+      }
+    }
+  }
+}

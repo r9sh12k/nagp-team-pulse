@@ -268,11 +268,11 @@ module "service" {
   source   = "../../modules/ecs-service"
   for_each = local.services
 
-  name                = each.key
-  cluster_id          = module.cluster.cluster_id
-  cluster_name        = module.cluster.cluster_name
-  namespace_arn       = module.cluster.namespace_arn
-  image               = "${var.ecr_registry}/teampulse/${each.key}@${var.image_digests[each.key]}"
+  name          = each.key
+  cluster_id    = module.cluster.cluster_id
+  cluster_name  = module.cluster.cluster_name
+  namespace_arn = module.cluster.namespace_arn
+  image         = "${var.ecr_registry}/teampulse/${each.key}@${var.image_digests[each.key]}"
   # Production minimums per service, raised to the floor and limited by the cap (dev: one task each)
   min_tasks           = min(max(each.value.min, var.min_tasks_floor), var.min_tasks_cap)
   max_tasks           = var.max_tasks

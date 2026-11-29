@@ -1,0 +1,954 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TeamPulse Habit API",
+    "version": "v1",
+    "description": "Activity catalog, private habits, team goals.\n\nAll calls go through web-bff on the public origin: sign in first (GET /bff/login), then send the session cookie, plus X-XSRF-TOKEN on writes. Errors are RFC 9457 Problem Details."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5173",
+      "description": "Local stack (deployment/local, nginx gateway)"
+    },
+    {
+      "url": "https://{domain}",
+      "description": "AWS (CloudFront)",
+      "variables": {
+        "domain": {
+          "default": "dev.teampulse.example.com"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/api/v1/activity-types/{code}": {
+      "put": {
+        "tags": [
+          "Activity Type"
+        ],
+        "operationId": "upsert",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "[A-Z][A-Z0-9_]{1,39}"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityTypeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityTypeView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create or update activity type"
+      }
+    },
+    "/api/v1/team-goals": {
+      "get": {
+        "tags": [
+          "Team Goal"
+        ],
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "nodeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "ARCHIVED"
+                ]
+              }
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageTeamGoalView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List team goals"
+      },
+      "post": {
+        "tags": [
+          "Team Goal"
+        ],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamGoalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamGoalView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create team goal"
+      }
+    },
+    "/api/v1/team-goals/{id}/participants/me": {
+      "post": {
+        "tags": [
+          "Team Goal"
+        ],
+        "operationId": "join",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamGoalView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Join team goal"
+      },
+      "delete": {
+        "tags": [
+          "Team Goal"
+        ],
+        "operationId": "leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Leave team goal"
+      }
+    },
+    "/api/v1/habits": {
+      "get": {
+        "tags": [
+          "Habit"
+        ],
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "activityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "PAUSED",
+                  "ARCHIVED"
+                ]
+              }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageHabitView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List habits"
+      },
+      "post": {
+        "tags": [
+          "Habit"
+        ],
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHabitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HabitView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create habit"
+      }
+    },
+    "/api/v1/team-goals/{id}": {
+      "delete": {
+        "tags": [
+          "Team Goal"
+        ],
+        "operationId": "archive",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Archive team goal"
+      },
+      "patch": {
+        "tags": [
+          "Team Goal"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeamGoalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamGoalView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update team goal"
+      }
+    },
+    "/api/v1/habits/{id}": {
+      "get": {
+        "tags": [
+          "Habit"
+        ],
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HabitView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get habit"
+      },
+      "delete": {
+        "tags": [
+          "Habit"
+        ],
+        "operationId": "archive_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Archive habit"
+      },
+      "patch": {
+        "tags": [
+          "Habit"
+        ],
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHabitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HabitView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update habit"
+      }
+    },
+    "/api/v1/activity-types": {
+      "get": {
+        "tags": [
+          "Activity Type"
+        ],
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityTypeView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List activity types"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActivityTypeRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[A-Z_]{1,20}"
+          },
+          "maxPerEvent": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "maxPerDay": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "maxPerDay",
+          "maxPerEvent",
+          "name",
+          "unit"
+        ]
+      },
+      "ActivityTypeView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "maxPerEvent": {
+            "type": "number"
+          },
+          "maxPerDay": {
+            "type": "number"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateTeamGoalRequest": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "activityType": {
+            "type": "string",
+            "minLength": 1
+          },
+          "targetValue": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "DAILY",
+              "WEEKLY"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "activityType",
+          "name",
+          "nodeId",
+          "startDate",
+          "targetValue"
+        ]
+      },
+      "TeamGoalView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "targetValue": {
+            "type": "number"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "DAILY",
+              "WEEKLY"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED"
+            ]
+          },
+          "joined": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CreateHabitRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "activityType": {
+            "type": "string",
+            "minLength": 1
+          },
+          "targetValue": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "DAILY",
+              "WEEKLY"
+            ]
+          },
+          "scheduleDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MONDAY",
+                "TUESDAY",
+                "WEDNESDAY",
+                "THURSDAY",
+                "FRIDAY",
+                "SATURDAY",
+                "SUNDAY"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "reminderTime": {
+            "type": "string",
+            "format": "time-local"
+          }
+        },
+        "required": [
+          "activityType",
+          "name",
+          "targetValue"
+        ]
+      },
+      "HabitView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "targetValue": {
+            "type": "number"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "DAILY",
+              "WEEKLY"
+            ]
+          },
+          "scheduleDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MONDAY",
+                "TUESDAY",
+                "WEDNESDAY",
+                "THURSDAY",
+                "FRIDAY",
+                "SATURDAY",
+                "SUNDAY"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "reminderTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "ARCHIVED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "UpdateTeamGoalRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "targetValue": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "DAILY",
+              "WEEKLY"
+            ]
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "name",
+          "targetValue"
+        ]
+      },
+      "UpdateHabitRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "targetValue": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "DAILY",
+              "WEEKLY"
+            ]
+          },
+          "scheduleDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MONDAY",
+                "TUESDAY",
+                "WEDNESDAY",
+                "THURSDAY",
+                "FRIDAY",
+                "SATURDAY",
+                "SUNDAY"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "reminderTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "ARCHIVED"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "targetValue"
+        ]
+      },
+      "CursorPageTeamGoalView": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamGoalView"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "CursorPageHabitView": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HabitView"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "tp_session",
+        "description": "Browser session issued by web-bff after sign-in (`__Host-tp_session` in AWS). Sign in at /bff/login; the browser never holds an access token."
+      },
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-XSRF-TOKEN",
+        "description": "Required on POST, PUT, PATCH and DELETE: the value of the XSRF-TOKEN cookie (or `csrfToken` from GET /bff/me)."
+      }
+    }
+  },
+  "security": [
+    {
+      "session": [],
+      "csrf": []
+    }
+  ]
+}

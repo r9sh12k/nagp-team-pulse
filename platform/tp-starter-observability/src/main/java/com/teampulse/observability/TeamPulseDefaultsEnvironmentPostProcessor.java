@@ -59,6 +59,11 @@ public class TeamPulseDefaultsEnvironmentPostProcessor implements EnvironmentPos
         d.put("logging.structured.format.console", "ecs");
         d.put("logging.structured.ecs.service.name", "${spring.application.name:unknown}");
         d.put("logging.structured.ecs.service.environment", "${TP_ENV:local}");
+
+        // OpenAPI spec of the public API only (no /internal/**); Swagger UI is served once, by the local gateway.
+        d.put("springdoc.api-docs.path", "/v3/api-docs");
+        d.put("springdoc.paths-to-match", "/api/**");
+        d.put("springdoc.swagger-ui.enabled", "false");
         return d;
     }
 

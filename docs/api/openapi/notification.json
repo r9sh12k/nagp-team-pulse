@@ -1,0 +1,312 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TeamPulse Notification API",
+    "version": "v1",
+    "description": "Inbox and notification preferences.\n\nAll calls go through web-bff on the public origin: sign in first (GET /bff/login), then send the session cookie, plus X-XSRF-TOKEN on writes. Errors are RFC 9457 Problem Details."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5173",
+      "description": "Local stack (deployment/local, nginx gateway)"
+    },
+    {
+      "url": "https://{domain}",
+      "description": "AWS (CloudFront)",
+      "variables": {
+        "domain": {
+          "default": "dev.teampulse.example.com"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/api/v1/me/notification-preferences": {
+      "get": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "preferences",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My notification preferences"
+      },
+      "put": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "updatePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceView"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update my notification preferences"
+      }
+    },
+    "/api/v1/me/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Mark a notification read"
+      }
+    },
+    "/api/v1/me/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "markAllRead",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark all notifications read"
+      }
+    },
+    "/api/v1/me/notifications": {
+      "get": {
+        "tags": [
+          "Inbox"
+        ],
+        "operationId": "notifications",
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My notifications (inbox)"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PreferenceRequest": {
+        "type": "object",
+        "properties": {
+          "emailEnabled": {
+            "type": "boolean"
+          },
+          "quietStart": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "quietEnd": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "emailOptOuts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "REMINDER",
+                "STREAK_MILESTONE",
+                "BADGE_AWARDED",
+                "CHALLENGE_PUBLISHED",
+                "CHALLENGE_PROGRESS",
+                "CHALLENGE_COMPLETED"
+              ]
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "PreferenceView": {
+        "type": "object",
+        "properties": {
+          "emailEnabled": {
+            "type": "boolean"
+          },
+          "quietStart": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "quietEnd": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "emailOptOuts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "REMINDER",
+                "STREAK_MILESTONE",
+                "BADGE_AWARDED",
+                "CHALLENGE_PUBLISHED",
+                "CHALLENGE_PROGRESS",
+                "CHALLENGE_COMPLETED"
+              ]
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "Inbox": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationView"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "NotificationView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "REMINDER",
+              "STREAK_MILESTONE",
+              "BADGE_AWARDED",
+              "CHALLENGE_PUBLISHED",
+              "CHALLENGE_PROGRESS",
+              "CHALLENGE_COMPLETED"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "tp_session",
+        "description": "Browser session issued by web-bff after sign-in (`__Host-tp_session` in AWS). Sign in at /bff/login; the browser never holds an access token."
+      },
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-XSRF-TOKEN",
+        "description": "Required on POST, PUT, PATCH and DELETE: the value of the XSRF-TOKEN cookie (or `csrfToken` from GET /bff/me)."
+      }
+    }
+  },
+  "security": [
+    {
+      "session": [],
+      "csrf": []
+    }
+  ]
+}

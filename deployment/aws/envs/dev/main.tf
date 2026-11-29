@@ -68,7 +68,7 @@ module "teampulse" {
   backup_replica_kms_key_arn = var.backup_replica_kms_key_arn
   deletion_protection        = false
   min_tasks_floor            = 1
-  min_tasks_cap              = 1     # one task per service: ~$290/month instead of ~$460 (docs/aws-deployment.md)
+  min_tasks_cap              = 1 # one task per service: ~$290/month instead of ~$460 (docs/aws-deployment.md)
   max_tasks                  = 4
   ecr_registry               = var.ecr_registry
   image_digests              = var.image_digests

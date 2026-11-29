@@ -6,6 +6,45 @@ The images and code are the same ones that run locally; only configuration and s
 > **Cost.** These steps create billable resources. A `dev` environment costs about **$290/month** (§8). Run
 > `terraform destroy` when you no longer need it.
 
+Repository: https://github.com/r9sh12k/nagp-team-pulse · Network design: [networking.md](networking.md)
+
+## 0. How the code gets to ECS, Lambda and S3
+
+TeamPulse is hybrid: request/response services run as containers on **ECS Fargate**, event-driven aggregation runs on
+**Lambda**, and the web app is static files on **S3 + CloudFront**. Each kind is packaged differently, but all of them
+come from the same commit and are deployed by the same release.
+
+```mermaid
+flowchart LR
+  subgraph CI["ci.yml (every push to main)"]
+    B[mvnw verify<br/>all tests] --> J1[7 service jars]
+    B --> J2[4 Lambda jars]
+  end
+  J1 --> D1[docker build per service<br/>ARM64 · Trivy scan] --> ECR[(ECR<br/>teampulse/service:SHA<br/>immutable)]
+  J2 --> S3A[(S3 artifacts<br/>lambdas/fn/SHA/fn-lambda.jar)]
+  subgraph REL["release.yml (env + SHA, by hand / with approval)"]
+    R1[resolve image digests<br/>+ Lambda jar keys] --> R2[db-bootstrap + migration<br/>ECS one-off tasks] --> R3[terraform apply]
+    R3 --> ECS[ECS: new task definition<br/>image@sha256 digest → rolling deploy]
+    R3 --> LV[Lambda: update code from S3<br/>publish version N]
+    LV --> AL[alias live → N<br/>SQS trigger uses the alias]
+    R3 --> SPA[npm run build → S3 sync<br/>CloudFront invalidation]
+  end
+  ECR --> R1
+  S3A --> R1
+```
+
+| Target | Artifact | How it is deployed | Rollback |
+|---|---|---|---|
+| **ECS services** (7) | Docker image per service in ECR, tagged with the commit SHA (immutable) | The release pins each task definition to the image **digest** (`image@sha256:…`) and applies Terraform. ECS starts new tasks, waits for health checks, then drains the old ones; the deployment circuit breaker rolls back automatically on failure | Re-run the release with the previous SHA |
+| **Migrations** | Same image as the service, `migrate` profile | One-off ECS task per service, run *before* the service rolls; Liquibase as the `*_migrator` user; changes are backward-compatible only | Forward fix (old code keeps working on the new schema) |
+| **Lambdas** (4) | Fat jar per function in the S3 artifact bucket, `lambdas/<fn>/<sha>/<fn>-lambda.jar` | Terraform updates the function code from S3 and **publishes a new version**; SnapStart snapshots it. The release then moves the `live` alias, which the SQS event source mapping invokes, to that version | Point `live` back at the previous version (one CLI call) |
+| **Web app** (SPA) | Static files built from `web/` | `aws s3 sync` to the SPA bucket: fingerprinted assets are cached for a year, `index.html` is never cached; then a CloudFront invalidation of `/index.html` | Re-run the release with the previous SHA |
+| **Infrastructure** | Terraform in `deployment/aws` | `terraform apply` in the release (`fmt`, `validate`, tflint and checkov run on pull requests) | Revert the change and release again |
+
+**Credentials.** Nothing is copied by hand and no AWS keys are stored in GitHub. The CI role can only push to ECR
+and the artifact bucket, from `main`. Each environment's deploy role can only be assumed by that GitHub environment;
+turn on *required reviewers* for the staging and prod environments in the repository settings.
+
 ## 1. What gets created
 
 | Layer | Resources (per environment unless noted) |

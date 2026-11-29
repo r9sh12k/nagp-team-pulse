@@ -1,0 +1,356 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TeamPulse Insight API",
+    "version": "v1",
+    "description": "k-anonymous team analytics and personal trends.\n\nAll calls go through web-bff on the public origin: sign in first (GET /bff/login), then send the session cookie, plus X-XSRF-TOKEN on writes. Errors are RFC 9457 Problem Details."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5173",
+      "description": "Local stack (deployment/local, nginx gateway)"
+    },
+    {
+      "url": "https://{domain}",
+      "description": "AWS (CloudFront)",
+      "variables": {
+        "domain": {
+          "default": "dev.teampulse.example.com"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/api/v1/me/insights/trends": {
+      "get": {
+        "tags": [
+          "Insight"
+        ],
+        "operationId": "myTrends",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "activityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonalPoint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "My personal trends"
+      }
+    },
+    "/api/v1/insights/team-goals/{id}/progress": {
+      "get": {
+        "tags": [
+          "Insight"
+        ],
+        "operationId": "teamGoalProgress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamGoalProgress"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Team goal progress (k-anonymous)"
+      }
+    },
+    "/api/v1/insights/nodes/{id}/trends": {
+      "get": {
+        "tags": [
+          "Insight"
+        ],
+        "operationId": "nodeTrends",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "activityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShownCell"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Team trends for a node (k-anonymous)"
+      }
+    },
+    "/api/v1/insights/nodes/{id}/children": {
+      "get": {
+        "tags": [
+          "Insight"
+        ],
+        "operationId": "children",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "activityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChildBreakdown"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Team analytics per child node (k-anonymous)"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PersonalPoint": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "sum": {
+            "type": "number"
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ShownCell": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "sum": {
+            "type": "number"
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "participants": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suppressed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TeamGoalProgress": {
+        "type": "object",
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "target": {
+            "type": "number"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ShownCell"
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ChildBreakdown": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ShownCell"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "tp_session",
+        "description": "Browser session issued by web-bff after sign-in (`__Host-tp_session` in AWS). Sign in at /bff/login; the browser never holds an access token."
+      },
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-XSRF-TOKEN",
+        "description": "Required on POST, PUT, PATCH and DELETE: the value of the XSRF-TOKEN cookie (or `csrfToken` from GET /bff/me)."
+      }
+    }
+  },
+  "security": [
+    {
+      "session": [],
+      "csrf": []
+    }
+  ]
+}

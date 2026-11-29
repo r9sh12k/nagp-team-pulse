@@ -39,6 +39,14 @@ docker compose -f deployment/local/docker-compose.yml up -d --build
 Open **http://localhost:5173** and sign in. All demo users are listed in the root [README](../README.md#demo-users);
 every one of them uses the password `TeamPulse@2026`.
 
+| URL | What |
+|---|---|
+| http://localhost:5173 | The app |
+| http://localhost:5173/swagger/ | Swagger UI for every service's API (sign in to the app first to use *Try it out*) |
+| http://localhost:8025 | Mailpit: every email the app sends |
+
+Postman users: import [docs/api/postman/](api/postman/) and run its *Sign in* folder ([API docs](api/README.md)).
+
 ## 3. What runs
 
 ```
@@ -57,7 +65,7 @@ every one of them uses the password `TeamPulse@2026`.
 
 | Container | Stands in for | Notes |
 |---|---|---|
-| `edge` + `gateway` | CloudFront + ALB | Same routes and the same security headers / CSP as CloudFront (`gateway/security-headers.conf`). `edge` only owns port 5173, so the gateway can be rebuilt without disturbing web-bff |
+| `edge` + `gateway` | CloudFront + ALB | Same routes and the same security headers / CSP as CloudFront (`gateway/security-headers.conf`). Also serves Swagger UI at `/swagger/` (local only). `edge` only owns port 5173, so the gateway can be rebuilt without disturbing web-bff |
 | `postgres` | RDS PostgreSQL 18 | `config/postgres-init.sql` creates each service's database with its `*_migrator` and `*_app` users, as the RDS bootstrap does |
 | `dynamodb` | DynamoDB | Data persisted in a volume |
 | `elasticmq` | SQS | One queue (+DLQ) per consumer, created by the router from `routing.yaml` |

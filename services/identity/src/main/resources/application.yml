@@ -65,9 +65,3 @@ teampulse:
     admin-display-name: ${TP_BOOTSTRAP_ADMIN_NAME:TeamPulse Admin}
     admin-timezone: ${TP_BOOTSTRAP_ADMIN_TZ:UTC}
     admin-initial-password: ${TP_BOOTSTRAP_ADMIN_PASSWORD:}   # set from Secrets Manager; never overwrites
-
-springdoc:
-  api-docs:
-    path: /v3/api-docs
-  swagger-ui:
-    enabled: false

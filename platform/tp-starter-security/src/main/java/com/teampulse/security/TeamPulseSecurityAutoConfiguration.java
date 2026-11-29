@@ -90,6 +90,9 @@ public class TeamPulseSecurityAutoConfiguration {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        // The OpenAPI description of the public API (springdoc). Services are reachable only
+                        // inside the VPC and web-bff never routes /v3/**, so this is not exposed to the internet.
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/internal/**").access(internalClientsOnly())
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs

@@ -4,7 +4,8 @@ web/build/
 web/dist/
 web/.svelte-kit/
 web/e2e/
-docs/
+docs/*
+!docs/api
 **/.terraform/
 **/__pycache__/
 .git/

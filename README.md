@@ -1,5 +1,12 @@
 # TeamPulse
 
+**Repository:** https://github.com/r9sh12k/nagp-team-pulse
+
+```bash
+git clone https://github.com/r9sh12k/nagp-team-pulse.git
+cd nagp-team-pulse
+```
+
 An internal wellness and team-engagement platform. Employees:
 
 - log activities and habits;
@@ -16,6 +23,15 @@ The platform has these parts:
 - A SvelteKit single-page app.
 - A one-command local setup.
 - Terraform plus GitHub Actions for AWS.
+
+| I want to… | Go to |
+|---|---|
+| Run it on my machine | [Quick start](#quick-start-run-it-locally) · [docs/local-deployment.md](docs/local-deployment.md) |
+| Understand the architecture | [Architecture overview](#architecture-overview) · [docs/architecture.md](docs/architecture.md) |
+| See how people use it | [docs/user-workflows.md](docs/user-workflows.md) |
+| Call the API | [API documentation](#api-documentation): Swagger UI, OpenAPI specs, Postman |
+| See the AWS network | [docs/networking.md](docs/networking.md) · [draw.io diagram](docs/diagrams/network-architecture.drawio) |
+| Deploy to AWS | [docs/aws-deployment.md](docs/aws-deployment.md) |
 
 ---
 
@@ -35,6 +51,8 @@ TeamPulse is running:   http://localhost:5173
 Sign in:                admin@teampulse.local / TeamPulse@2026
 Emails (Mailpit):       http://localhost:8025
 ```
+
+The API's Swagger UI is then at **http://localhost:5173/swagger/** (sign in to the app first to use *Try it out*).
 
 The first run takes about 10–15 minutes (downloads and the Maven build); later runs take 1–2 minutes.
 Stop with `./deployment/local/stop.sh` (add `--reset` to wipe the data).
@@ -76,7 +94,7 @@ The organisation is Acme Group → Digital Engineering (business unit) → Conto
 - Admins set or reset passwords in *Admin → People*. A reset also unlocks the account.
 - Everyone can change their own in *Profile → Password*.
 
-## Architecture
+## Architecture overview
 
 ```
 Browser ── CloudFront (+WAF) ──┬── S3 (SPA)
@@ -101,7 +119,23 @@ Locally, the same images run in Docker Compose. An nginx gateway stands in for C
 event router stands in for EventBridge and the Lambdas. DynamoDB Local, ElasticMQ and Mailpit stand in for
 DynamoDB, SQS and SES.
 
-More detail: [docs/architecture.md](docs/architecture.md).
+More detail:
+- [docs/architecture.md](docs/architecture.md): components, flows, local vs AWS, deployment model, security.
+- [docs/user-workflows.md](docs/user-workflows.md): diagrams of what each role does and what happens behind it.
+- [docs/networking.md](docs/networking.md): VPC, subnets, NACLs, security groups and endpoints, with the draw.io
+  diagram.
+
+## API documentation
+
+All 68 endpoints go through web-bff on one origin (`/bff/*` for the session, `/api/v1/*` for the services).
+
+| | |
+|---|---|
+| **Swagger UI** | http://localhost:5173/swagger/ (local stack; one dropdown entry per service) |
+| **OpenAPI 3.1 specs** | [docs/api/openapi/](docs/api/openapi/): one file per service |
+| **Postman** | [docs/api/postman/](docs/api/postman/): collection + local environment; run the *Sign in* folder first |
+| **Endpoint reference** | [docs/api/endpoints.md](docs/api/endpoints.md) |
+| **How to call the API** | [docs/api/README.md](docs/api/README.md): session, CSRF, errors, pagination, ETags, idempotency |
 
 ## Repository layout
 
@@ -139,6 +173,8 @@ Against the running local stack:
 ```bash
 python3 deployment/local/scripts/smoke-test.py         # 27 end-to-end API checks
 cd web && node e2e/login.mjs                           # 18 browser checks (sign-in, lockout, passwords)
+cd web && node e2e/swagger.mjs                         # Swagger UI renders and Try it out works
+python3 deployment/local/scripts/api_docs.py           # regenerate the OpenAPI specs, Postman collection, endpoints.md
 docker compose -f deployment/local/docker-compose.yml up -d --build habit     # rebuild one service
 docker compose -f deployment/local/docker-compose.yml up -d --build gateway   # rebuild the web app
 ```
@@ -155,6 +191,9 @@ The full guide is [docs/aws-deployment.md](docs/aws-deployment.md). In short:
 4. **Run Actions → release → `<env>`.** It runs, in order: secrets, database bootstrap, migrations, ECS services,
    Lambda `live` aliases, then the SPA to S3 + CloudFront.
 
+How each part reaches AWS: services as Docker images (ECR → ECS rolling deploy), Lambdas as jars (S3 → new version
+→ `live` alias), the web app as static files (S3 + CloudFront). Details and rollback: [docs/aws-deployment.md §0](docs/aws-deployment.md#0-how-the-code-gets-to-ecs-lambda-and-s3).
+
 A dev environment costs about **$290/month**.
 
 ## Documentation
@@ -163,9 +202,12 @@ A dev environment costs about **$290/month**.
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Components, flows, local-vs-AWS mapping, deployment model, security |
 | [docs/local-deployment.md](docs/local-deployment.md) | Running locally: requirements, commands, testing, troubleshooting |
-| [docs/aws-deployment.md](docs/aws-deployment.md) | AWS: bootstrap, configuration, CI, release steps, operations, cost |
+| [docs/aws-deployment.md](docs/aws-deployment.md) | AWS: how code reaches ECS/Lambda/S3, bootstrap, configuration, CI, release, operations, cost |
+| [docs/networking.md](docs/networking.md) | AWS networking: VPC, subnets, NACLs, security groups, endpoints ([draw.io](docs/diagrams/network-architecture.drawio)) |
+| [docs/user-workflows.md](docs/user-workflows.md) | User workflows per role, with diagrams |
+| [docs/api/README.md](docs/api/README.md) | API documentation: Swagger UI, OpenAPI specs, Postman collection, endpoint reference |
 | [docs/Backend.md](docs/Backend.md) | Full backend design: domain, APIs, data, events, security, observability, phases |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision records ADR-001 … ADR-032 |
 | [docs/runbooks/](docs/runbooks/) | One runbook per alarm |
-| [docs/backend-architecture.drawio](docs/backend-architecture.drawio) | Diagrams (open with draw.io / diagrams.net) |
+| [docs/backend-architecture.drawio](docs/backend-architecture.drawio) | Design diagrams: context, data, events (open with draw.io / diagrams.net) |
 | [docs/Case_Study_2_TeamPulse.pdf](docs/Case_Study_2_TeamPulse.pdf) | The original requirements |
