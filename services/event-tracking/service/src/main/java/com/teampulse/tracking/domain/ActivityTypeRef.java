@@ -42,7 +42,10 @@ public class ActivityTypeRef extends BaseEntity {
     }
 
     private ActivityTypeRef(ActivityTypeChanged event) {
-        super(event.aggregateId());
+        // Own id, not event.aggregateId(): that is derived from the code alone, so it is the same in every
+        // organisation and the second organisation's catalog would collide on the primary key. Rows are found by
+        // (org_id, code), which is unique per organisation.
+        super();
         this.code = event.code();
     }
 
